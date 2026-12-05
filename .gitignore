@@ -1,0 +1,36 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.db
+*.db-wal
+
+# Node / React
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Development.json
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+
+# Generated / private content
+uploads/
+media/
+artifacts/
+playwright-report/
+test-results/

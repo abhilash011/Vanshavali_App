@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Vanshavali.Api/Vanshavali.Api.csproj" />
+    <Project Path="src/Vanshavali.Application/Vanshavali.Application.csproj" />
+    <Project Path="src/Vanshavali.Domain/Vanshavali.Domain.csproj" />
+    <Project Path="src/Vanshavali.Infrastructure/Vanshavali.Infrastructure.csproj" />
+  </Folder>
+</Solution>
