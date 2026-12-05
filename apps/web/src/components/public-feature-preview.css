@@ -1,0 +1,129 @@
+.public-feature-preview {
+  --preview-border: #e1c793;
+  --preview-cream: #fffdf7;
+  --preview-gold: #fae5b2;
+  --preview-ink: #3f321d;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(14px, 2.4vw, 28px);
+  border: 1px solid var(--preview-border);
+  border-radius: clamp(14px, 2vw, 24px);
+  background: linear-gradient(145deg, #fff9e9, #f7e9ce);
+  color: var(--preview-ink);
+}
+
+.public-feature-preview figcaption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 16px;
+  color: #634716;
+  font: 700 clamp(1rem, 1.45vw, 1.25rem)/1.25 var(--serif, Georgia, serif);
+}
+
+.public-feature-preview svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.public-feature-preview :is(ul, ol) {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.public-feature-preview li {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #ebd8b3;
+  border-radius: 12px;
+  background: var(--preview-cream);
+  overflow-wrap: anywhere;
+}
+
+.public-preview-icon {
+  display: inline-grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--preview-gold);
+  color: #795412;
+}
+
+.public-preview-tree,
+.public-preview-posts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.public-preview-tree li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.public-preview-tree li + li::before {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 13px;
+  height: 1px;
+  background: var(--preview-border);
+  content: '';
+}
+
+.public-preview-posts li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.public-preview-category {
+  color: #765521;
+  font-size: .79rem;
+  font-weight: 700;
+}
+
+.public-preview-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .public-preview-tree,
+  .public-preview-posts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .public-preview-tree li {
+    justify-content: flex-start;
+  }
+
+  .public-preview-tree li + li::before {
+    top: auto;
+    right: auto;
+    bottom: 100%;
+    left: 28px;
+    width: 1px;
+    height: 13px;
+  }
+
+  .public-preview-posts li {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 10px;
+  }
+
+  .public-preview-posts .public-preview-icon {
+    grid-row: 1 / span 2;
+  }
+}

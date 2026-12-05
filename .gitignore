@@ -29,6 +29,7 @@ Thumbs.db
 Desktop.ini
 
 # Generated / private content
+/apps/web/local-landing-previews/
 uploads/
 media/
 artifacts/

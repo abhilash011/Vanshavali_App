@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Vanshavali",
+    "slug": "vanshavali",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.vanshavali.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFF9EF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      }
+    },
+    "plugins": []
+  }
+}
