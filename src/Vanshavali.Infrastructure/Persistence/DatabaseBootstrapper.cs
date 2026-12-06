@@ -60,13 +60,44 @@ public sealed class DatabaseBootstrapper(string connectionString)
         }
     }
 
-    public async Task<(bool Connected, int Tables, int Procedures, string? Error)> CheckHealthAsync(
-        bool ensureSchemaIfConfigured, CancellationToken cancellationToken = default)
+    public async Task TryApplyOneTimeSeedFileAsync(string seedFilePath, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(seedFilePath)) return;
+
+        await EnsureSchemaAsync(cancellationToken);
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using var countCmd = new SqlCommand(
+            "IF EXISTS (SELECT 1 FROM dbo.Users) SELECT 1 ELSE SELECT 0;", connection);
+        var hasUsers = Convert.ToInt32(await countCmd.ExecuteScalarAsync(cancellationToken)) > 0;
+
+        if (!hasUsers)
+        {
+            var sql = await File.ReadAllTextAsync(seedFilePath, cancellationToken);
+            foreach (var rawBatch in BatchSplitter.Split(sql))
+            {
+                var batch = rawBatch.Trim();
+                if (string.IsNullOrEmpty(batch)) continue;
+
+                await using var cmd = new SqlCommand(batch, connection) { CommandTimeout = 120 };
+                await cmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+
+        try { File.Delete(seedFilePath); } catch { /* ignore if file locked */ }
+    }
+
+    public async Task<(bool Connected, int Tables, int Procedures, int Users, string? Error)> CheckHealthAsync(
+        bool ensureSchemaIfConfigured, string? optionalSeedPath = null, CancellationToken cancellationToken = default)
     {
         try
         {
             if (ensureSchemaIfConfigured && !_initialized)
                 await EnsureSchemaAsync(cancellationToken);
+
+            if (ensureSchemaIfConfigured && !string.IsNullOrEmpty(optionalSeedPath))
+                await TryApplyOneTimeSeedFileAsync(optionalSeedPath, cancellationToken);
 
             await using var connection = new SqlConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
@@ -74,18 +105,22 @@ public sealed class DatabaseBootstrapper(string connectionString)
             const string sql = """
                 SELECT
                     (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = N'BASE TABLE'),
-                    (SELECT COUNT(*) FROM INFORMATION_SCHEMA.ROUTINES WHERE ROUTINE_TYPE = N'PROCEDURE');
+                    (SELECT COUNT(*) FROM INFORMATION_SCHEMA.ROUTINES WHERE ROUTINE_TYPE = N'PROCEDURE'),
+                    CASE WHEN OBJECT_ID(N'dbo.Users', N'U') IS NOT NULL
+                         THEN (SELECT COUNT(*) FROM dbo.Users)
+                         ELSE 0
+                    END;
                 """;
             await using var cmd = new SqlCommand(sql, connection);
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
-                return (true, reader.GetInt32(0), reader.GetInt32(1), null);
+                return (true, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), null);
 
-            return (true, 0, 0, null);
+            return (true, 0, 0, 0, null);
         }
         catch (Exception ex)
         {
-            return (false, 0, 0, ex.Message);
+            return (false, 0, 0, 0, ex.Message);
         }
     }
 }
