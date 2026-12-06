@@ -1387,3 +1387,131 @@ a { color: inherit; }
     font-size: 13px;
   }
 }
+
+.auth-refer-box {
+  padding: 12px 14px;
+  border: 1px solid #dfd3b8;
+  border-radius: 14px;
+  background: #fdf9ef;
+}
+
+.auth-refer-box--login {
+  margin-top: 6px;
+}
+
+.auth-refer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.auth-load-refer-btn {
+  flex: 0 0 auto;
+  height: 46px;
+  padding: 0 16px;
+  border: 1.5px solid #d5ba72;
+  border-radius: 12px;
+  background: #fff4d1;
+  color: #3a2700;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.auth-load-refer-btn:hover:not(:disabled) {
+  background: #ffe8a3;
+  border-color: #c29c3a;
+}
+
+.auth-load-refer-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-profile-edit-box {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #cfe0d4;
+  border-radius: 14px;
+  background: #f5fbf6;
+}
+
+.auth-profile-edit-title {
+  color: #204935;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.auth-select {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.auth-status--error {
+  border-color: #eab3a8;
+  background: #fff0ed;
+  color: #7b2213;
+}
+
+.auth-receipt-email-note {
+  margin: 6px 0 0;
+  color: #5b4310;
+  font-size: 12.8px;
+}
+
+.auth-receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.auth-receipt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #d5ba72;
+  border-radius: 9px;
+  background: #fff;
+  color: #3a2700;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.auth-receipt-btn:hover {
+  background: #fff4d1;
+}
+
+.auth-receipt-btn--whatsapp {
+  border-color: #22c55e;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.auth-receipt-btn--whatsapp:hover {
+  background: #bbf7d0;
+}
+
+@media (max-width: 560px) {
+  .auth-refer-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .auth-load-refer-btn {
+    width: 100%;
+  }
+}

@@ -1,0 +1,24 @@
+.account-details {
+  display: grid;
+  gap: 13px;
+  margin: 0;
+}
+
+.account-details > div {
+  padding: 13px 16px;
+  border: 1px solid #efe4d2;
+  border-radius: 12px;
+  background: #fff7df;
+}
+
+.account-details dt {
+  color: #56401e;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.account-details dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

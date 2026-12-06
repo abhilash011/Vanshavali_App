@@ -4,33 +4,24 @@ import { ArtworkMasks, art, commitments, logo, staticLogo } from './ArtworkMasks
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
 
-export type AppRoute = '/' | '/login' | '/register';
+export type AppRoute = '/' | '/login' | '/register' | '/profile' | '/dashboard' | '/family-tree';
 
 type AuthLayoutProps = {
-  mode: 'login' | 'register';
   heroTitle: ReactNode;
   heroSubtitle: string;
   cardTitle: string;
   cardSubtitle: string;
   onNavigate: (route: AppRoute) => void;
+  children: ReactNode;
+} & ({
+  mode: 'login' | 'register';
   switchPrompt: string;
   switchLabel: string;
   switchRoute: AppRoute;
-  children: ReactNode;
-};
+} | { mode: 'profile' });
 
-export function AuthLayout({
-  mode,
-  heroTitle,
-  heroSubtitle,
-  cardTitle,
-  cardSubtitle,
-  onNavigate,
-  switchPrompt,
-  switchLabel,
-  switchRoute,
-  children,
-}: AuthLayoutProps) {
+export function AuthLayout(props: AuthLayoutProps) {
+  const { mode, heroTitle, heroSubtitle, cardTitle, cardSubtitle, onNavigate, children } = props;
   return (
     <div className="page auth-page" id="top">
       <ArtworkMasks />
@@ -55,7 +46,7 @@ export function AuthLayout({
             <span>Vanshavali</span>
           </a>
 
-          <div className="nav-actions">
+          {mode !== 'profile' && <div className="nav-actions">
             <div className="auth-mode-tabs" role="tablist" aria-label="Authentication pages">
               <a
                 className={`auth-mode-tab${mode === 'login' ? ' is-active' : ''}`}
@@ -84,7 +75,7 @@ export function AuthLayout({
                 Register
               </a>
             </div>
-          </div>
+          </div>}
         </nav>
       </header>
 
@@ -116,18 +107,18 @@ export function AuthLayout({
 
             {children}
 
-            <p className="auth-switch">
-              {switchPrompt}{' '}
+            {props.mode !== 'profile' && <p className="auth-switch">
+              {props.switchPrompt}{' '}
               <a
-                href={switchRoute}
+                href={props.switchRoute}
                 onClick={(event) => {
                   event.preventDefault();
-                  onNavigate(switchRoute);
+                  onNavigate(props.switchRoute);
                 }}
               >
-                {switchLabel}
+                {props.switchLabel}
               </a>
-            </p>
+            </p>}
 
             <ul className="auth-trust-bar" aria-label="Privacy commitments">
               {commitments.map(({ icon, label }) => (

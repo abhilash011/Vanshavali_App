@@ -9,6 +9,7 @@ public sealed class StoredProcedureDatabase(string connectionString)
 {
     public const string AuthProcedure = "dbo.usp_Auth_CRUD";
     public const string MembersProcedure = "dbo.usp_FamilyMember_CRUD";
+    public const string TreeSpacesProcedure = "dbo.usp_TreeSpace_CRUD";
 
     public async Task<SqlConnection> OpenAsync(CancellationToken cancellationToken)
     {

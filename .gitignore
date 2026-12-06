@@ -19,6 +19,13 @@ coverage/
 !.env.example
 secrets.json
 appsettings.Development.json
+appsettings.Production.json
+*.publishSettings
+*.pubxml
+*.pubxml.user
+
+# Compiled frontend assets copied during API publish
+/src/Vanshavali.Api/wwwroot/
 
 # IDE / OS
 .vs/

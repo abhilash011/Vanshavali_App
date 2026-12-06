@@ -2,9 +2,11 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Vanshavali.Infrastructure.Email;
 using Vanshavali.Infrastructure.Persistence;
 using static Vanshavali.Infrastructure.Persistence.StoredProcedureDatabase;
 
@@ -14,7 +16,10 @@ namespace Vanshavali.Api.Controllers;
 [Authorize]
 [Route("api/v1/family-trees")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class FamilyTreesController(FamilyProcedureStore store) : ControllerBase
+public sealed class FamilyTreesController(
+    FamilyProcedureStore store,
+    MemberProfileExtrasStore extrasStore,
+    GmailEmailSender emailSender) : ControllerBase
 {
     private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web)
     {
@@ -27,9 +32,193 @@ public sealed class FamilyTreesController(FamilyProcedureStore store) : Controll
     public async Task<IActionResult> Trees(CancellationToken cancellationToken) =>
         Ok(await store.ListTreesAsync(ActorId, cancellationToken));
 
+    [HttpGet("{treeId:int:min(1)}")]
+    public Task<IActionResult> Tree(int treeId, CancellationToken cancellationToken) =>
+        ExecuteTree(treeId, "GET_TREE_BY_ID_JSON", cancellationToken);
+
+    [HttpPost]
+    public Task<IActionResult> CreateTree(TreeInput tree, CancellationToken cancellationToken) =>
+        ExecuteTree(null, "CREATE_TREE_JSON", cancellationToken,
+            payload: JsonSerializer.Serialize(new
+            {
+                treeName = tree.TreeName.Trim(),
+                description = tree.Description?.Trim(),
+                spaceId = tree.SpaceId,
+                isPublic = tree.IsPublic
+            }, PayloadOptions));
+
+    [HttpPut("{treeId:int:min(1)}")]
+    public Task<IActionResult> UpdateTree(int treeId, TreeInput tree, CancellationToken cancellationToken) =>
+        ExecuteTree(treeId, "UPDATE_TREE_JSON", cancellationToken,
+            payload: JsonSerializer.Serialize(new
+            {
+                treeId,
+                treeName = tree.TreeName.Trim(),
+                description = tree.Description?.Trim(),
+                spaceId = tree.SpaceId,
+                defaultRootMemberId = tree.DefaultRootMemberId?.ToString(CultureInfo.InvariantCulture),
+                isPublic = tree.IsPublic
+            }, PayloadOptions));
+
+    [HttpPut("{treeId:int:min(1)}/default-root/{memberId:int:min(1)}")]
+    public Task<IActionResult> SetDefaultRoot(int treeId, int memberId, CancellationToken cancellationToken) =>
+        ExecuteTree(treeId, "SET_DEFAULT_ROOT", cancellationToken, memberId: memberId);
+
+    [HttpDelete("{treeId:int:min(1)}")]
+    public Task<IActionResult> DeleteTree(int treeId, CancellationToken cancellationToken,
+        [FromQuery] bool force = false) =>
+        ExecuteTree(treeId, "DELETE_TREE", cancellationToken, forceDelete: force);
+
     [HttpGet("{treeId:int:min(1)}/members")]
     public Task<IActionResult> Members(int treeId, CancellationToken cancellationToken) =>
         Execute(treeId, "GET_ALL_JSON", cancellationToken);
+
+    [HttpGet("{treeId:int:min(1)}/members-metadata")]
+    public async Task<IActionResult> MembersMetadata(int treeId, CancellationToken cancellationToken)
+    {
+        var result = await extrasStore.ReadTreeMetadataAsync(ActorId, treeId, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : Ok(result.Value);
+    }
+
+    [HttpPost("{treeId:int:min(1)}/members/{memberId:int:min(1)}/invite")]
+    public async Task<IActionResult> SaveMemberInvite(
+        int treeId, int memberId, MemberInviteInput input, CancellationToken cancellationToken)
+    {
+        var email = (input.Email ?? string.Empty).Trim();
+        if (input.ProfileScope == "Self" && string.IsNullOrWhiteSpace(email))
+            return Problem(statusCode: 400, title: "Email address is required when validating your own profile.");
+
+        if (!string.IsNullOrWhiteSpace(email) && !new EmailAddressAttribute().IsValid(email))
+            return Problem(statusCode: 400, title: "Enter a valid email address for the invitation.");
+
+        var result = await extrasStore.UpsertInvitationAsync(
+            ActorId, treeId, memberId, input.ProfileScope, email, input.ReferNo, cancellationToken);
+        if (result.Status is { } status)
+            return Problem(statusCode: status, title: result.Message);
+
+        return await DispatchInviteEmailAndBuildResponseAsync(result.Value!, sendWhenEmailPresent: true, cancellationToken);
+    }
+
+    [HttpPost("{treeId:int:min(1)}/members/{memberId:int:min(1)}/invite/send-email")]
+    public async Task<IActionResult> SendInviteEmail(
+        int treeId, int memberId, SendInviteEmailInput? input, CancellationToken cancellationToken)
+    {
+        var emailOverride = input?.Email?.Trim();
+        if (!string.IsNullOrWhiteSpace(emailOverride) && !new EmailAddressAttribute().IsValid(emailOverride))
+            return Problem(statusCode: 400, title: "Enter a valid email address before sending an email notification.");
+
+        var result = await extrasStore.EnsurePendingInviteForEmailAsync(
+            ActorId, treeId, memberId, emailOverride, input?.ReferNo, cancellationToken);
+        if (result.Status is { } status)
+            return Problem(statusCode: status, title: result.Message);
+
+        return await DispatchInviteEmailAndBuildResponseAsync(result.Value!, sendWhenEmailPresent: true, cancellationToken);
+    }
+
+    private async Task<IActionResult> DispatchInviteEmailAndBuildResponseAsync(
+        MemberProfileExtrasStore.MemberInvitationDto dto,
+        bool sendWhenEmailPresent,
+        CancellationToken cancellationToken)
+    {
+        var emailSent = false;
+        string? emailStatusMessage = null;
+
+        if (dto.Status == "Pending")
+        {
+            if (string.IsNullOrWhiteSpace(dto.Email))
+            {
+                emailStatusMessage = "No email entered yet. Copy/send ReferNo via WhatsApp, or add an email to send an email notification.";
+            }
+            else if (sendWhenEmailPresent)
+            {
+                var lookup = await extrasStore.LookupInviteByReferNoAsync(dto.ReferNo, cancellationToken);
+                var origin = Request.Headers.Origin.ToString();
+                if (string.IsNullOrWhiteSpace(origin))
+                    origin = $"{Request.Scheme}://{Request.Host}";
+                var registerUrl =
+                    $"{origin.TrimEnd('/')}/register?referno={Uri.EscapeDataString(dto.ReferNo)}&email={Uri.EscapeDataString(dto.Email)}";
+
+                var dispatch = await emailSender.SendReferralInviteAsync(
+                    dto.Email,
+                    lookup?.MemberName ?? "Family Member",
+                    lookup?.TreeName ?? "Vanshavali Family Tree",
+                    dto.ReferNo,
+                    registerUrl,
+                    cancellationToken);
+                emailSent = dispatch.Sent;
+                emailStatusMessage = dispatch.Message;
+            }
+        }
+
+        return Ok(new
+        {
+            dto.MemberId,
+            dto.ReferNo,
+            dto.ProfileScope,
+            dto.Email,
+            dto.Status,
+            dto.CreatedAtUtc,
+            dto.ValidatedAtUtc,
+            emailSent,
+            emailStatusMessage
+        });
+    }
+
+    [HttpPut("{treeId:int:min(1)}/members/{memberId:int:min(1)}/location")]
+    public async Task<IActionResult> SaveMemberLocation(
+        int treeId, int memberId, MemberLocationInput input, CancellationToken cancellationToken)
+    {
+        var result = await extrasStore.UpsertLocationAsync(
+            ActorId, treeId, memberId,
+            input.CurrentLat, input.CurrentLng, input.CurrentLabel,
+            input.ResidenceLat, input.ResidenceLng, input.ResidenceLabel,
+            cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : Ok(result.Value);
+    }
+
+    [HttpPut("{treeId:int:min(1)}/members/{memberId:int:min(1)}/places")]
+    public async Task<IActionResult> SaveMemberPlaces(
+        int treeId, int memberId, MemberPlacesUpdateInput input, CancellationToken cancellationToken)
+    {
+        if (input.Places.Length > 25)
+            return Invalid("A member can have at most 25 saved locations.");
+
+        var items = input.Places
+            .Select(p => new MemberProfileExtrasStore.MemberPlaceInput(p.PlaceLabel, p.Latitude, p.Longitude, p.Notes))
+            .ToArray();
+        var result = await extrasStore.ReplaceMemberPlacesAsync(ActorId, treeId, memberId, items, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : Ok(result.Value);
+    }
+
+    [HttpPut("{treeId:int:min(1)}/members/{memberId:int:min(1)}/photo")]
+    [RequestSizeLimit(1_200_000)]
+    public async Task<IActionResult> UploadMemberPhoto(
+        int treeId, int memberId, MemberPhotoUploadInput input, CancellationToken cancellationToken)
+    {
+        if (!TryParseDataUrl(input.DataUrl, out var contentType, out var bytes))
+            return Invalid("Upload a valid JPEG, PNG, or WebP image (up to 750 KB).");
+
+        var result = await extrasStore.SaveMemberPhotoAsync(ActorId, treeId, memberId, contentType, bytes, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : Ok(new { photoUrl = result.Value });
+    }
+
+    [HttpGet("{treeId:int:min(1)}/members/{memberId:int:min(1)}/photo")]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Client)]
+    public async Task<IActionResult> GetMemberPhoto(int treeId, int memberId, CancellationToken cancellationToken)
+    {
+        var result = await extrasStore.ReadMemberPhotoAsync(ActorId, treeId, memberId, cancellationToken);
+        if (result.Status is { } status)
+            return Problem(statusCode: status, title: result.Message);
+        return File(result.Value!.PhotoBytes, result.Value.ContentType);
+    }
 
     [HttpGet("{treeId:int:min(1)}/members/{memberId:int:min(1)}")]
     public Task<IActionResult> Member(int treeId, int memberId, CancellationToken cancellationToken) =>
@@ -134,6 +323,37 @@ public sealed class FamilyTreesController(FamilyProcedureStore store) : Controll
         return Ok(result);
     }
 
+    private async Task<IActionResult> ExecuteTree(int? treeId, string action, CancellationToken cancellationToken,
+        int? memberId = null, string? payload = null, bool forceDelete = false)
+    {
+        var response = await store.ExecuteTreeAsync(ActorId, action, cancellationToken,
+            treeId: treeId, memberId: memberId, payload: payload, forceDelete: forceDelete);
+        if (response.Status is { } status)
+            return Problem(statusCode: status, title: response.Message);
+        if (response.Body is not { } result)
+            return Problem(statusCode: 500, title: "The database returned no result.");
+        if (Failed(result))
+        {
+            return ErrorCode(result) switch
+            {
+                52002 or 52010 or 52015 or 52019 => Problem(statusCode: 404, title: "Family tree not found."),
+                52008 or 52020 => Problem(statusCode: 409, title: "The tree still contains active members. Remove members first or confirm force delete."),
+                >= 52001 and <= 52099 => Invalid("The database rejected the family tree operation. Check the supplied values."),
+                _ => Problem(statusCode: 500, title: "The family tree operation could not be completed.")
+            };
+        }
+        if (response.CanEdit is { } canEdit && result.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+        {
+            var body = JsonNode.Parse(result.GetRawText())!.AsObject();
+            body["data"]!["canEdit"] = canEdit;
+            if (action == "CREATE_TREE_JSON" && data.TryGetProperty("treeId", out var createdTreeId) &&
+                createdTreeId.TryGetInt32(out var newTreeId))
+                return CreatedAtAction(nameof(Tree), new { treeId = newTreeId }, body);
+            return Ok(body);
+        }
+        return Ok(result);
+    }
+
     private IActionResult Invalid(string message) => Problem(statusCode: 400, title: message);
 
     private static IEnumerable<JsonElement> GetRelationshipValues(MemberInput member)
@@ -194,5 +414,89 @@ public sealed class FamilyTreesController(FamilyProcedureStore store) : Controll
 
         private static bool ValidDate(string? value) => string.IsNullOrEmpty(value) ||
             DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+    }
+
+    public sealed record TreeInput
+    {
+        [Required, StringLength(150)] public required string TreeName { get; init; }
+        [StringLength(500)] public string? Description { get; init; }
+        public Guid? SpaceId { get; init; }
+        [Range(1, int.MaxValue)] public int? DefaultRootMemberId { get; init; }
+        public bool IsPublic { get; init; }
+    }
+
+    public sealed record MemberInviteInput
+    {
+        [Required, RegularExpression("Self|Behalf")] public required string ProfileScope { get; init; }
+        [StringLength(150)] public string? Email { get; init; }
+        [StringLength(32), RegularExpression(@"^[A-Za-z0-9-]+$")] public string? ReferNo { get; init; }
+    }
+
+    public sealed record SendInviteEmailInput
+    {
+        [StringLength(150)] public string? Email { get; init; }
+        [StringLength(32), RegularExpression(@"^[A-Za-z0-9-]+$")] public string? ReferNo { get; init; }
+    }
+
+    private static bool TryParseDataUrl(string dataUrl, out string contentType, out byte[] bytes)
+    {
+        contentType = string.Empty;
+        bytes = Array.Empty<byte>();
+        if (string.IsNullOrWhiteSpace(dataUrl) || !dataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var commaIndex = dataUrl.IndexOf(',');
+        if (commaIndex < 0) return false;
+
+        var header = dataUrl[5..commaIndex];
+        var semiIndex = header.IndexOf(';');
+        if (semiIndex < 0 || !header[(semiIndex + 1)..].Equals("base64", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var mime = header[..semiIndex].Trim().ToLowerInvariant();
+        if (mime is not ("image/jpeg" or "image/jpg" or "image/png" or "image/webp"))
+            return false;
+
+        try
+        {
+            var decoded = Convert.FromBase64String(dataUrl[(commaIndex + 1)..]);
+            if (decoded.Length == 0 || decoded.Length > 750_000)
+                return false;
+            contentType = mime == "image/jpg" ? "image/jpeg" : mime;
+            bytes = decoded;
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    public sealed record MemberLocationInput
+    {
+        [Range(-90, 90)] public decimal? CurrentLat { get; init; }
+        [Range(-180, 180)] public decimal? CurrentLng { get; init; }
+        [StringLength(200)] public string? CurrentLabel { get; init; }
+        [Range(-90, 90)] public decimal? ResidenceLat { get; init; }
+        [Range(-180, 180)] public decimal? ResidenceLng { get; init; }
+        [StringLength(200)] public string? ResidenceLabel { get; init; }
+    }
+
+    public sealed record MemberPlaceItemInput
+    {
+        [Required, StringLength(80)] public required string PlaceLabel { get; init; }
+        [Range(-90, 90)] public decimal Latitude { get; init; }
+        [Range(-180, 180)] public decimal Longitude { get; init; }
+        [StringLength(200)] public string? Notes { get; init; }
+    }
+
+    public sealed record MemberPlacesUpdateInput
+    {
+        [Required] public required MemberPlaceItemInput[] Places { get; init; }
+    }
+
+    public sealed record MemberPhotoUploadInput
+    {
+        [Required, StringLength(1_100_000)] public required string DataUrl { get; init; }
     }
 }

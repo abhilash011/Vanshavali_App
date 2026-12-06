@@ -6,6 +6,7 @@ using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Vanshavali.Api.Auth;
 using Vanshavali.Infrastructure;
+using Vanshavali.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,7 @@ builder.Services.AddAuthentication(SessionAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, _ => { });
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IPasswordHasher<string>, PasswordHasher<string>>();
+builder.Services.AddScoped<AccountRegistration>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -49,6 +51,20 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 app.UseExceptionHandler();
 
+var autoInitializeSchema = builder.Configuration.GetValue("Database:AutoInitializeSchema", false);
+if (autoInitializeSchema)
+{
+    try
+    {
+        var bootstrapper = app.Services.GetRequiredService<DatabaseBootstrapper>();
+        await bootstrapper.EnsureSchemaAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Deferred database schema bootstrap failed on startup; will retry via /api/v1/health.");
+    }
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -60,12 +76,34 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+if (!builder.Configuration.GetValue("Hosting:DisableHttpsRedirection", false))
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/api/v1/health", async (DatabaseBootstrapper bootstrapper, IConfiguration config, CancellationToken ct) =>
+{
+    var shouldInit = config.GetValue("Database:AutoInitializeSchema", false);
+    var (connected, tables, procedures, error) = await bootstrapper.CheckHealthAsync(shouldInit, ct);
+    return connected
+        ? Results.Ok(new { status = "ok", connected = true, tables, procedures })
+        : Results.Problem(statusCode: 503, title: "Database check failed.", detail: error);
+}).AllowAnonymous();
+
 app.MapControllers();
+
+if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? string.Empty, "index.html")))
+{
+    app.MapFallbackToFile("index.html");
+}
+
 app.Run();
 
 internal sealed class SessionSecurityOperationFilter : IOperationFilter

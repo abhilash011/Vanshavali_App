@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Vanshavali.Application\Vanshavali.Application.csproj" />
@@ -7,6 +7,16 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Email\vanshavali-logo.png" />
+    <EmbeddedResource Include="..\..\database\00-base-schema.sql" LogicalName="Vanshavali.Infrastructure.Database.00-base-schema.sql" />
+    <EmbeddedResource Include="..\..\database\01-stored-procedures.sql" LogicalName="Vanshavali.Infrastructure.Database.01-stored-procedures.sql" />
+    <EmbeddedResource Include="..\..\database\create-gmail-settings.sql" LogicalName="Vanshavali.Infrastructure.Database.create-gmail-settings.sql" />
+    <EmbeddedResource Include="..\..\database\create-user-profiles.sql" LogicalName="Vanshavali.Infrastructure.Database.create-user-profiles.sql" />
+    <EmbeddedResource Include="..\..\database\add-member-invites-and-locations.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-invites-and-locations.sql" />
+    <EmbeddedResource Include="..\..\database\add-member-places-and-photos.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-places-and-photos.sql" />
   </ItemGroup>
 
   <PropertyGroup>
