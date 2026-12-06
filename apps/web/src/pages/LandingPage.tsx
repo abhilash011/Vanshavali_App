@@ -4,9 +4,6 @@ import { ArtworkMasks, art, commitments, logo, staticLogo } from '../components/
 import type { AppRoute } from '../components/AuthLayout';
 import { Icon } from '../components/Icons';
 import type { IconName } from '../components/Icons';
-import { PublicFeaturePreview } from '../components/PublicFeaturePreview';
-
-declare const __LOCAL_LANDING_PREVIEWS__: Partial<Record<'family-tree-explorer' | 'community-milestones' | 'match-journey', string>>;
 
 const features = [
   { id: 'family-tree', icon: 'sprout', title: 'Build your family tree', description: 'Capture generations, relationships and family stories.' },
@@ -107,8 +104,7 @@ function FamilyTreeExtras() {
 }
 
 function FamilyTreeIllustration() {
-  const image = __LOCAL_LANDING_PREVIEWS__['family-tree-explorer'];
-  if (!image) return <PublicFeaturePreview kind="family-tree" />;
+  const image = art('family-tree-explorer');
 
   return (
     <figure className="family-tree-illustration" aria-labelledby="example-tree-caption">
@@ -134,8 +130,7 @@ const communityMilestones = [
 ] as const;
 
 function CommunityIllustration() {
-  const image = __LOCAL_LANDING_PREVIEWS__['community-milestones'];
-  if (!image) return <PublicFeaturePreview kind="community" />;
+  const image = art('community-milestones');
 
   return (
     <figure className="community-illustration">
@@ -158,8 +153,7 @@ function CommunityIllustration() {
 }
 
 function MatchIllustration() {
-  const image = __LOCAL_LANDING_PREVIEWS__['match-journey'];
-  if (!image) return <PublicFeaturePreview kind="match" />;
+  const image = art('match-journey');
 
   return (
     <figure className="match-illustration">

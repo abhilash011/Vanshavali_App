@@ -1,2 +1,2 @@
-# Keep the local development illustrations out of CLI uploads.
+# Keep local source artwork and design references out of CLI uploads.
 local-landing-previews/
