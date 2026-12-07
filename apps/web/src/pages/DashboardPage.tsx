@@ -12,6 +12,7 @@ import {
   getDashboardTrees,
   getGmailSenderDetails,
   saveGmailSenderSettings,
+  sendTestGmailEmail,
 } from './dashboardData';
 import type { DashboardTree, GmailSenderDetails } from './dashboardData';
 import './dashboard.css';
@@ -218,6 +219,19 @@ function DashboardContent({
     }
   }
 
+  async function handleSendTestGmail() {
+    setGmailSaving(true);
+    setGmailMessage(null);
+    try {
+      const res = await sendTestGmailEmail();
+      setGmailMessage(res.message);
+    } catch (error) {
+      setGmailMessage(error instanceof Error ? error.message : 'Test email failed.');
+    } finally {
+      setGmailSaving(false);
+    }
+  }
+
   async function handleSignOut() {
     setSigningOut(true);
     setSignOutError(false);
@@ -325,14 +339,24 @@ function DashboardContent({
                         {gmailFormOpen ? 'Hide form' : gmail.value.configured ? 'Update Gmail' : 'Configure Gmail'}
                       </button>
                       {gmail.value.configured && (
-                        <button
-                          className="dashboard-text-button"
-                          type="button"
-                          disabled={gmailSaving}
-                          onClick={handleClearGmail}
-                        >
-                          Remove
-                        </button>
+                        <>
+                          <button
+                            className="dashboard-text-button"
+                            type="button"
+                            disabled={gmailSaving}
+                            onClick={handleSendTestGmail}
+                          >
+                            {gmailSaving ? 'Testing…' : 'Send Test Email'}
+                          </button>
+                          <button
+                            className="dashboard-text-button"
+                            type="button"
+                            disabled={gmailSaving}
+                            onClick={handleClearGmail}
+                          >
+                            Remove
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

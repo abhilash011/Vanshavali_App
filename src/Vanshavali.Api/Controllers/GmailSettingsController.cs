@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Vanshavali.Infrastructure.Email;
 using Vanshavali.Infrastructure.Persistence;
 
 namespace Vanshavali.Api.Controllers;
@@ -9,7 +10,9 @@ namespace Vanshavali.Api.Controllers;
 [Authorize(Roles = "Admin")]
 [Route("api/v1/admin/email-settings/gmail")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class GmailSettingsController(GmailSettingsStore store) : ControllerBase
+public sealed class GmailSettingsController(
+    GmailSettingsStore store,
+    GmailEmailSender emailSender) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<GmailSettingsStatus>> Read(CancellationToken cancellationToken)
@@ -53,6 +56,33 @@ public sealed class GmailSettingsController(GmailSettingsStore store) : Controll
         await store.DeleteAsync(cancellationToken);
         return NoContent();
     }
+
+    [HttpPost("test")]
+    public async Task<IActionResult> SendTest(SendTestEmailRequest? request, CancellationToken cancellationToken)
+    {
+        GmailSettingsStatus status;
+        try
+        {
+            status = await store.ReadAsync(cancellationToken);
+        }
+        catch (GmailSettingsUnavailableException)
+        {
+            return EncryptionUnavailable();
+        }
+
+        if (!status.Configured || string.IsNullOrWhiteSpace(status.SenderEmail))
+            return Problem(statusCode: 400, title: "Save Gmail sender settings first before sending a test email.");
+
+        var toEmail = !string.IsNullOrWhiteSpace(request?.ToEmail) ? request.ToEmail.Trim() : status.SenderEmail;
+        var origin = Request.Headers.Origin.ToString();
+        if (string.IsNullOrWhiteSpace(origin))
+            origin = $"{Request.Scheme}://{Request.Host}";
+
+        var result = await emailSender.SendTestEmailAsync(toEmail, origin, cancellationToken);
+        return Ok(new { sent = result.Sent, message = result.Message });
+    }
+
+    public sealed record SendTestEmailRequest([EmailAddress, StringLength(254)] string? ToEmail = null);
 
     private ObjectResult EncryptionUnavailable() =>
         Problem(statusCode: StatusCodes.Status503ServiceUnavailable,

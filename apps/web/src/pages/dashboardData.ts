@@ -121,3 +121,25 @@ export async function deleteGmailSenderSettings(): Promise<void> {
     throw new AuthRequestError(response.status);
   }
 }
+
+export async function sendTestGmailEmail(toEmail?: string): Promise<{ sent: boolean; message: string }> {
+  const response = await fetch('/api/v1/admin/email-settings/gmail/test', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-Vanshavali-Web': '1' },
+    body: JSON.stringify(toEmail?.trim() ? { toEmail: toEmail.trim() } : {}),
+  });
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) {
+    let msg = `Test email request failed (${response.status}).`;
+    try {
+      const body = await response.json() as { title?: string };
+      if (body?.title) msg = body.title;
+    } catch {
+      // ignore non-JSON
+    }
+    throw new Error(msg);
+  }
+  return response.json() as Promise<{ sent: boolean; message: string }>;
+}

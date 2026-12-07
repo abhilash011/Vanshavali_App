@@ -34,6 +34,29 @@ public sealed class GmailEmailSender(GmailSettingsStore settingsStore)
         return await SendComposedAsync(toEmail, composed, cancellationToken);
     }
 
+    public async Task<EmailDispatchResult> SendTestEmailAsync(
+        string toEmail,
+        string appUrl,
+        CancellationToken cancellationToken)
+    {
+        var composed = VanshavaliEmailTemplates.Compose(
+            "Vanshavali Gmail SMTP test message",
+            "Hi there,",
+            "This is a test email from your Vanshavali server confirming that Gmail SMTP delivery is active.",
+            "Verified settings:",
+            [
+                new VanshavaliEmailTemplates.EmailBullet(
+                    "Live email delivery works.",
+                    "Referral invites and account confirmation emails will now be delivered automatically.",
+                    "Open Vanshavali",
+                    appUrl)
+            ],
+            "If you received this email, your Gmail sender configuration is ready.",
+            "Go to Dashboard",
+            $"{appUrl.TrimEnd('/')}/dashboard#dashboard-email");
+        return await SendComposedAsync(toEmail, composed, cancellationToken);
+    }
+
     private async Task<EmailDispatchResult> SendComposedAsync(
         string toEmail,
         VanshavaliEmailTemplates.ComposedEmail composed,
@@ -88,7 +111,9 @@ public sealed class GmailEmailSender(GmailSettingsStore settingsStore)
                     Timeout = 15000
                 };
 
-                await client.SendMailAsync(message, cancellationToken);
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
+                await client.SendMailAsync(message, timeoutCts.Token);
                 return new(true, $"Email sent to {toEmail}.");
             }
             finally
@@ -97,9 +122,16 @@ public sealed class GmailEmailSender(GmailSettingsStore settingsStore)
                 logoStream?.Dispose();
             }
         }
-        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or FormatException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(false, $"Could not send email via Gmail SMTP ({ex.Message}).");
+            return new(false, "Timed out connecting to smtp.gmail.com:587 (outbound SMTP may be blocked by the hosting provider).");
+        }
+        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or FormatException or System.Net.Sockets.SocketException)
+        {
+            var detail = ex.InnerException is { } inner && !string.Equals(inner.Message, ex.Message, StringComparison.Ordinal)
+                ? $"{ex.Message} — {inner.Message}"
+                : ex.Message;
+            return new(false, $"Could not send email via Gmail SMTP ({detail}).");
         }
     }
 }

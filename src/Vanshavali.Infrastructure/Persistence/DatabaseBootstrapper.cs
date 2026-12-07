@@ -89,7 +89,7 @@ public sealed class DatabaseBootstrapper(string connectionString)
         try { File.Delete(seedFilePath); } catch { /* ignore if file locked */ }
     }
 
-    public async Task<(bool Connected, int Tables, int Procedures, int Users, string? Error)> CheckHealthAsync(
+    public async Task<(bool Connected, int Tables, int Procedures, int Users, bool GmailConfigured, string? Error)> CheckHealthAsync(
         bool ensureSchemaIfConfigured, string? optionalSeedPath = null, CancellationToken cancellationToken = default)
     {
         try
@@ -110,18 +110,23 @@ public sealed class DatabaseBootstrapper(string connectionString)
                     CASE WHEN OBJECT_ID(N'dbo.Users', N'U') IS NOT NULL
                          THEN (SELECT COUNT(*) FROM dbo.Users)
                          ELSE 0
+                    END,
+                    CASE WHEN OBJECT_ID(N'dbo.GmailSettings', N'U') IS NOT NULL
+                              AND EXISTS (SELECT 1 FROM dbo.GmailSettings)
+                         THEN CAST(1 AS BIT)
+                         ELSE CAST(0 AS BIT)
                     END;
                 """;
             await using var cmd = new SqlCommand(sql, connection);
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
-                return (true, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), null);
+                return (true, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetBoolean(3), null);
 
-            return (true, 0, 0, 0, null);
+            return (true, 0, 0, 0, false, null);
         }
         catch (Exception ex)
         {
-            return (false, 0, 0, 0, ex.Message);
+            return (false, 0, 0, 0, false, ex.Message);
         }
     }
 }

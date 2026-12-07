@@ -94,9 +94,9 @@ app.MapGet("/api/v1/health", async (DatabaseBootstrapper bootstrapper, IConfigur
 {
     var shouldInit = config.GetValue("Database:AutoInitializeSchema", false);
     var seedPath = Path.Combine(AppContext.BaseDirectory, "local-seed.sql");
-    var (connected, tables, procedures, users, error) = await bootstrapper.CheckHealthAsync(shouldInit, seedPath, ct);
+    var (connected, tables, procedures, users, gmailConfigured, error) = await bootstrapper.CheckHealthAsync(shouldInit, seedPath, ct);
     return connected
-        ? Results.Ok(new { status = "ok", connected = true, tables, procedures, users })
+        ? Results.Ok(new { status = "ok", connected = true, tables, procedures, users, gmailConfigured })
         : Results.Problem(statusCode: 503, title: "Database check failed.", detail: error);
 }).AllowAnonymous();
 
