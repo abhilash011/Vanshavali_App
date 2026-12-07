@@ -89,6 +89,19 @@ export type MemberApprovalInfo = {
   approvedAtUtc: string;
 };
 
+export type MemberAttachmentItem = {
+  attachmentId: number;
+  memberId: number;
+  title: string;
+  category: 'Photo' | 'Document' | 'Certificate' | 'Story';
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  notes: string | null;
+  uploadedByUserId: number | null;
+  createdAtUtc: string;
+};
+
 export type TreeMemberMetadata = {
   invitationsByMemberId: Record<string, MemberInvitationInfo>;
   locationsByMemberId: Record<string, MemberLocationInfo>;
@@ -730,4 +743,66 @@ export async function saveMemberLocation(
   if (response.status === 401) throw new AuthRequestError(401);
   if (!response.ok) throw new Error(await readErrorMessage(response));
   return response.json() as Promise<MemberLocationInfo>;
+}
+
+export function getAttachmentDownloadUrl(treeId: number, memberId: string, attachmentId: number): string {
+  return `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/attachments/${attachmentId}`;
+}
+
+export async function fetchMemberAttachments(
+  treeId: number,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<MemberAttachmentItem[]> {
+  const response = await fetch(
+    `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/attachments`,
+    { credentials: 'same-origin', cache: 'no-store', signal },
+  );
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json() as Promise<MemberAttachmentItem[]>;
+}
+
+export async function uploadMemberAttachment(
+  treeId: number,
+  memberId: string,
+  input: { file: File; title?: string; category: string; notes?: string },
+): Promise<MemberAttachmentItem> {
+  const form = new FormData();
+  form.append('file', input.file);
+  if (input.title?.trim()) form.append('title', input.title.trim());
+  form.append('category', input.category);
+  if (input.notes?.trim()) form.append('notes', input.notes.trim());
+
+  const response = await fetch(
+    `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/attachments`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'X-Vanshavali-Web': '1' },
+      body: form,
+    },
+  );
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json() as Promise<MemberAttachmentItem>;
+}
+
+export async function deleteMemberAttachment(
+  treeId: number,
+  memberId: string,
+  attachmentId: number,
+): Promise<void> {
+  const response = await fetch(
+    `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/attachments/${attachmentId}`,
+    {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'X-Vanshavali-Web': '1' },
+    },
+  );
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) throw new Error(await readErrorMessage(response));
 }

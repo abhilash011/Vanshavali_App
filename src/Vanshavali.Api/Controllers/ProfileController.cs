@@ -5,6 +5,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Vanshavali.Api.Auth;
 using Vanshavali.Infrastructure.Persistence;
 
 namespace Vanshavali.Api.Controllers;
@@ -15,7 +16,10 @@ namespace Vanshavali.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ProfileController(
     UserProfileStore profiles,
-    IPasswordHasher<string> passwords) : ControllerBase
+    NotificationsStore notificationsStore,
+    IPasswordHasher<string> passwords,
+    IHostEnvironment environment,
+    IConfiguration configuration) : ControllerBase
 {
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!, CultureInfo.InvariantCulture);
 
@@ -123,6 +127,53 @@ public sealed class ProfileController(
         return NoContent();
     }
 
+    [HttpPost("claim-invite")]
+    public async Task<ActionResult<UserProfile>> ClaimInvite(ClaimInviteRequest request, CancellationToken cancellationToken)
+    {
+        var result = await profiles.ClaimInviteAsync(UserId, request.ReferNo, cancellationToken);
+        if (result.Status is { } status)
+            return Problem(statusCode: status, title: result.Message);
+
+        if (result.Profile is { LinkedTreeId: int treeId, LinkedMemberId: int memberId } profile)
+        {
+            await notificationsStore.TryNotifyTreeStakeholdersAsync(
+                treeId, memberId, UserId,
+                "InviteClaimed",
+                "Tree profile claimed",
+                $"{profile.FullName} (@{profile.Username}) linked their account using ReferNo {profile.ReferNo}.",
+                cancellationToken);
+        }
+
+        return result.Profile is null ? NotFound() : Ok(result.Profile);
+    }
+
+    [HttpDelete]
+    public async Task<IActionResult> DeactivateAccount(DeactivateAccountRequest request, CancellationToken cancellationToken)
+    {
+        var creds = await profiles.ReadAuthCredentialsAsync(UserId, cancellationToken);
+        if (creds is null || !creds.IsActive || creds.IsLockedOut)
+            return Unauthorized();
+
+        var verified = creds.PasswordHash.StartsWith("AQAAAA", StringComparison.Ordinal) &&
+            passwords.VerifyHashedPassword(creds.Username, creds.PasswordHash, request.CurrentPassword) != PasswordVerificationResult.Failed;
+        if (!verified)
+            return Problem(statusCode: 400, title: "Current password is incorrect.");
+
+        var (ok, status, message) = await profiles.DeactivateAccountAsync(UserId, cancellationToken);
+        if (!ok)
+            return Problem(statusCode: status ?? 400, title: message ?? "Could not deactivate account.");
+
+        var (_, usesCookie) = SessionAuthentication.ReadCredentials(Request, environment, configuration);
+        if (usesCookie)
+        {
+            Response.Cookies.Delete(
+                SessionAuthentication.GetCookieName(Request),
+                SessionAuthentication.WebCookieOptions(Request));
+        }
+
+        return Ok(new { deactivated = true, message = "Your account has been deactivated." });
+    }
+
     private static string? OptionalText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -175,4 +226,10 @@ public sealed class ProfileController(
         [Required]
         public required IFormFile Photo { get; init; }
     }
+
+    public sealed record ClaimInviteRequest(
+        [Required, StringLength(32, MinimumLength = 4), RegularExpression(@"^[A-Za-z0-9-]+$")] string ReferNo);
+
+    public sealed record DeactivateAccountRequest(
+        [Required, StringLength(128)] string CurrentPassword);
 }

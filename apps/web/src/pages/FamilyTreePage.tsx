@@ -3,11 +3,13 @@ import { AuthRequestError } from '../auth/webSession';
 import type { WebSession } from '../auth/webSession';
 import type { AppRoute } from '../components/AuthLayout';
 import { UserCornerIdentity } from '../components/UserCornerIdentity';
+import { useLanguage } from '../i18n/translations';
 import { getCachedDashboardTrees, getDashboardTrees } from './dashboardData';
 import type { DashboardTree } from './dashboardData';
 import { FamilyTreeCanvas } from './family-tree/FamilyTreeCanvas';
 import type { ViewportTransform } from './family-tree/FamilyTreeCanvas';
 import { FamilyMapModal } from './family-tree/FamilyMapModal';
+import { MilestonesCalendarModal } from './family-tree/MilestonesCalendarModal';
 import {
   ImportMembersModal,
   InviteShareActions,
@@ -105,6 +107,7 @@ export default function FamilyTreePage({
   onRetry,
   onSignedOut,
 }: FamilyTreePageProps) {
+  const { t, tRelation } = useLanguage();
   const initialRequestedId = readRequestedTreeId();
   const initialCachedTrees = getCachedDashboardTrees() ?? [];
   const initialTreeId =
@@ -160,6 +163,7 @@ export default function FamilyTreePage({
   const [loadingMemorials, setLoadingMemorials] = useState(false);
   const [trashModalOpen, setTrashModalOpen] = useState(false);
   const [mapModalOpen, setMapModalOpen] = useState(false);
+  const [milestonesOpen, setMilestonesOpen] = useState(false);
   const [deletedMembers, setDeletedMembers] = useState<DeletedTreeMember[]>([]);
   const [loadingDeleted, setLoadingDeleted] = useState(false);
   const [exportingChart, setExportingChart] = useState(false);
@@ -452,6 +456,7 @@ export default function FamilyTreePage({
       else if (memorialModalOpen) setMemorialModalOpen(false);
       else if (trashModalOpen) setTrashModalOpen(false);
       else if (mapModalOpen) setMapModalOpen(false);
+      else if (milestonesOpen) setMilestonesOpen(false);
       else if (searchOpen) setSearchOpen(false);
       else if (selectedId) setSelectedId(null);
     }
@@ -470,6 +475,7 @@ export default function FamilyTreePage({
     memorialModalOpen,
     trashModalOpen,
     mapModalOpen,
+    milestonesOpen,
     searchOpen,
     selectedId,
   ]);
@@ -972,7 +978,7 @@ export default function FamilyTreePage({
                 <input
                   id="ft-search-input"
                   type="text"
-                  placeholder="Search name, city, ID..."
+                  placeholder={t('searchPlaceholder')}
                   autoComplete="off"
                   value={searchQuery}
                   onFocus={() => {
@@ -1004,7 +1010,7 @@ export default function FamilyTreePage({
                               {dec ? <strong style={{ color: '#b45309' }}>✦ Late </strong> : null}
                               {m.name}
                             </span>
-                            <small>{getRelationship(members, effectiveFocalId, m.id).label}</small>
+                            <small>{tRelation(getRelationship(members, effectiveFocalId, m.id).label)}</small>
                           </button>
                         );
                       })
@@ -1025,7 +1031,7 @@ export default function FamilyTreePage({
                   setMemorialModalOpen(true);
                 }}
               >
-                ✦ Memorials ({memorialCount})
+                ✦ {t('memorials')} ({memorialCount})
               </button>
             </>
           )}
@@ -1053,8 +1059,8 @@ export default function FamilyTreePage({
             >
               －
             </button>
-            <button className="ft-btn ft-left-fit-btn" type="button" onClick={() => fitToScreen(positions)} title="Fit Screen">
-              Fit Screen
+            <button className="ft-btn ft-left-fit-btn" type="button" onClick={() => fitToScreen(positions)} title={t('fitScreen')}>
+              {t('fitScreen')}
             </button>
           </div>
         )}
@@ -1092,7 +1098,7 @@ export default function FamilyTreePage({
 
           {activeTreeId && (
             <div className="ft-left-field">
-              <label htmlFor="ft-perspective-select">Relations From</label>
+              <label htmlFor="ft-perspective-select">{t('relationsFrom')}</label>
               <select
                 id="ft-perspective-select"
                 value={effectiveFocalId}
@@ -1116,13 +1122,13 @@ export default function FamilyTreePage({
                 setMemberModalState({ open: true, member: null });
               }}
             >
-              + Add Member
+              {t('addMember')}
             </button>
           )}
 
           {activeTreeId && (
             <button className="ft-btn" type="button" onClick={() => setRelModalOpen(true)}>
-              🔗 Relation Finder
+              {t('relationFinder')}
             </button>
           )}
 
@@ -1134,7 +1140,7 @@ export default function FamilyTreePage({
               setTreeModalState({ open: true, tree: null });
             }}
           >
-            + New Tree
+            {t('newTree')}
           </button>
 
           {activeTree && canEditTree && (
@@ -1146,7 +1152,7 @@ export default function FamilyTreePage({
                 setTreeModalState({ open: true, tree: activeTree });
               }}
             >
-              ⚙ Tree Settings
+              {t('treeSettings')}
             </button>
           )}
 
@@ -1159,25 +1165,31 @@ export default function FamilyTreePage({
                 setImportModalOpen(true);
               }}
             >
-              ⬆ Import JSON / GED
+              {t('importBtn')}
             </button>
           )}
 
           {activeTreeId && (
             <button className="ft-btn" type="button" onClick={() => setMapModalOpen(true)}>
-              🗺 Family Map
+              {t('familyMap')}
+            </button>
+          )}
+
+          {activeTreeId && (
+            <button className="ft-btn" type="button" onClick={() => setMilestonesOpen(true)}>
+              {t('milestones')}
             </button>
           )}
 
           {activeTreeId && (
             <button className="ft-btn" type="button" onClick={handleOpenTrashModal}>
-              🗑 Deleted Members
+              {t('deletedMembers')}
             </button>
           )}
 
           {activeTreeId && (canEditTree || session.role !== 'Admin') && (
             <div className="ft-export-box">
-              <div className="ft-export-label">Exports</div>
+              <div className="ft-export-label">{t('exports')}</div>
               <div className="ft-export-grid">
                 <button
                   className="ft-btn"
@@ -1223,14 +1235,14 @@ export default function FamilyTreePage({
                 disabled={members.length === 0}
                 style={{ width: '100%', justifyContent: 'center', marginTop: 6 }}
               >
-                🖨 Print / Save PDF
+                {t('printPdf')}
               </button>
             </div>
           )}
 
           {activeTreeId && (
             <button className="ft-btn" type="button" onClick={() => setReloadTick((prev) => prev + 1)}>
-              ↻ Refresh
+              {t('refresh')}
             </button>
           )}
         </div>
@@ -1239,13 +1251,13 @@ export default function FamilyTreePage({
       {activeTree && (
         <div className="ft-lineage-bar">
           <span>
-            Showing Lineage:{' '}
+            {t('showingLineage')}{' '}
             <strong>{rootPerson ? `${rootPerson.name}'s Tree` : activeTree.treeName}</strong>
           </span>
           {!canEditTree && <span className="ft-tree-access">Member · Edit own / added · Validate others</span>}
           {showReturnMain && (
             <button type="button" onClick={handleReturnMainTree}>
-              ← Return to Main Tree
+              {t('returnMainTree')}
             </button>
           )}
         </div>
@@ -1360,6 +1372,7 @@ export default function FamilyTreePage({
       )}
 
       <MemberDetailsDrawer
+        treeId={activeTreeId}
         member={selectedMember}
         members={members}
         positions={positions}
@@ -1472,6 +1485,16 @@ export default function FamilyTreePage({
         placesByMemberId={placesByMemberId}
         locationsByMemberId={locationsByMemberId}
         onClose={() => setMapModalOpen(false)}
+        onSelectMember={(id) => {
+          centerOnNode(id);
+          setSelectedId(id);
+        }}
+      />
+
+      <MilestonesCalendarModal
+        open={milestonesOpen}
+        members={members}
+        onClose={() => setMilestonesOpen(false)}
         onSelectMember={(id) => {
           centerOnNode(id);
           setSelectedId(id);

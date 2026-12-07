@@ -4,6 +4,7 @@ import type { WebSession } from '../auth/webSession';
 import { AuthRequestError, signOut } from '../auth/webSession';
 import { art, ArtworkMasks, staticLogo } from '../components/ArtworkMasks';
 import type { AppRoute } from '../components/AuthLayout';
+import { useLanguage } from '../i18n/translations';
 import { Icon } from '../components/Icons';
 import type { IconName } from '../components/Icons';
 import { UserCornerIdentity } from '../components/UserCornerIdentity';
@@ -132,6 +133,7 @@ function FamilyTreesPanel({
 function DashboardContent({
   session, onNavigate, onSignedOut,
 }: Pick<DashboardPageProps, 'onNavigate' | 'onSignedOut'> & { session: WebSession }) {
+  const { t } = useLanguage();
   const [trees, setTrees] = useState<Resource<DashboardTree[]>>({ state: 'loading' });
   const [gmail, setGmail] = useState<Resource<GmailSenderDetails>>({ state: 'loading' });
   const [gmailFormOpen, setGmailFormOpen] = useState(false);
@@ -253,7 +255,7 @@ function DashboardContent({
           <span>Vanshavali</span>
         </a>
         <nav className="dashboard-nav" aria-label="Dashboard navigation">
-          <a href="/dashboard" aria-current="page"><Icon name="shield" />Overview</a>
+          <a href="/dashboard" aria-current="page"><Icon name="shield" />{t('overview')}</a>
           <a
             href="/family-tree"
             onClick={(event) => {
@@ -261,7 +263,7 @@ function DashboardContent({
               onNavigate('/family-tree');
             }}
           >
-            <Icon name="sprout" />Family trees
+            <Icon name="sprout" />{t('familyTrees')}
           </a>
           <a
             href="/profile"
@@ -271,18 +273,18 @@ function DashboardContent({
               onNavigate('/profile');
             }}
           >
-            <Icon name="user" />Profile
+            <Icon name="user" />{t('profile')}
           </a>
-          {isAdmin && <a href="#dashboard-email"><Icon name="mail" />Email status</a>}
+          {isAdmin && <a href="#dashboard-email"><Icon name="mail" />{t('emailStatus')}</a>}
         </nav>
         <div className="dashboard-sidebar-footer">
-          <a href="/"><Icon name="next" />Visit the website</a>
+          <a href="/"><Icon name="next" />{t('visitWebsite')}</a>
         </div>
       </aside>
 
       <div className="dashboard-main">
         <header className="dashboard-topbar">
-          <span className="dashboard-topbar-title">Dashboard</span>
+          <span className="dashboard-topbar-title">{t('dashboard')}</span>
           <UserCornerIdentity
             session={session}
             onNavigate={onNavigate}

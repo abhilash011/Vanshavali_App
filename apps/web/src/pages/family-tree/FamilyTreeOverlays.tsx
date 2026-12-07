@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { MemberCard } from '../../components/MemberCard';
+import { useLanguage } from '../../i18n/translations';
 import type { DashboardTree } from '../dashboardData';
 import {
   buildInviteRegisterUrl,
   buildWhatsAppInviteUrl,
+  deleteMemberAttachment,
+  fetchMemberAttachments,
+  getAttachmentDownloadUrl,
+  uploadMemberAttachment,
 } from './familyTreeApi';
 import type {
   DeletedTreeMember,
   MemberApprovalInfo,
+  MemberAttachmentItem,
   MemberInvitationInfo,
   MemberLocationInfo,
   MemberPlaceInfo,
@@ -164,6 +170,7 @@ export type MemberSaveExtras = {
 };
 
 type MemberDetailsDrawerProps = {
+  treeId: number | null;
   member: FamilyMember | null;
   members: readonly FamilyMember[];
   positions: Record<string, NodePosition>;
@@ -197,6 +204,7 @@ function formatCoordPair(lat: number | null | undefined, lng: number | null | un
 }
 
 export function MemberDetailsDrawer({
+  treeId,
   member,
   members,
   positions,
@@ -223,15 +231,50 @@ export function MemberDetailsDrawer({
   onRevokeApproval,
   onSendInviteEmail,
 }: MemberDetailsDrawerProps) {
+  const { t, tRelation } = useLanguage();
   const myApproval = member ? approvals.find((a) => a.approvedByUserId === currentUserId) ?? null : null;
   const [validationNote, setValidationNote] = useState(myApproval?.validationNote ?? '');
   const [approving, setApproving] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<MemberAttachmentItem[]>([]);
+  const [loadingAttachments, setLoadingAttachments] = useState(false);
+  const [attFormOpen, setAttFormOpen] = useState(false);
+  const [attFile, setAttFile] = useState<File | null>(null);
+  const [attTitle, setAttTitle] = useState('');
+  const [attCategory, setAttCategory] = useState<'Photo' | 'Document' | 'Certificate' | 'Story'>('Photo');
+  const [attNotes, setAttNotes] = useState('');
+  const [uploadingAtt, setUploadingAtt] = useState(false);
+  const [attError, setAttError] = useState<string | null>(null);
 
   useEffect(() => {
     setValidationNote(myApproval?.validationNote ?? '');
     setApprovalError(null);
+    setAttFormOpen(false);
+    setAttError(null);
+    setAttFile(null);
+    setAttTitle('');
+    setAttNotes('');
   }, [member?.id, myApproval?.validationNote]);
+
+  useEffect(() => {
+    if (!treeId || !member?.id) {
+      setAttachments([]);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingAttachments(true);
+    void fetchMemberAttachments(treeId, member.id, controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) setAttachments(list);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAttachments([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingAttachments(false);
+      });
+    return () => controller.abort();
+  }, [treeId, member?.id]);
 
   if (!member) {
     return <aside className="ft-drawer" aria-hidden="true" />;
@@ -346,7 +389,7 @@ export function MemberDetailsDrawer({
             className="ft-detail-value"
             style={{ color: deceased ? '#b45309' : member.gender === 'female' ? '#be185d' : '#0284c7' }}
           >
-            {rel.label}
+            {tRelation(rel.label)}
           </div>
           <div style={{ fontSize: 12, color: '#64748b', marginTop: 5, lineHeight: 1.5 }}>
             {rel.unconnectedReason ||
@@ -376,7 +419,7 @@ export function MemberDetailsDrawer({
                   className={`ft-rel-chip${chipDeceased ? ' deceased-chip' : ''}`}
                   onClick={() => onJumpToMember(chip.person.id)}
                 >
-                  <span className="tag">{chip.tag}:</span>
+                  <span className="tag">{tRelation(chip.tag)}:</span>
                   {chipDeceased ? '✦ ' : ''}
                   {chip.person.name}
                 </button>
@@ -612,6 +655,164 @@ export function MemberDetailsDrawer({
                     </button>
                   )}
                 </div>
+              </div>
+            )}
+          </div>
+
+          <div className="ft-detail-item full">
+            <div className="ft-attachments-header">
+              <div className="ft-detail-label">{t('attachmentsTitle')} ({attachments.length})</div>
+              {canEdit && treeId && (
+                <button
+                  type="button"
+                  className="ft-btn"
+                  style={{ padding: '4px 9px', fontSize: 11.5 }}
+                  onClick={() => {
+                    setAttError(null);
+                    setAttFormOpen((prev) => !prev);
+                  }}
+                >
+                  {attFormOpen ? 'Cancel' : '+ Upload File'}
+                </button>
+              )}
+            </div>
+
+            {attFormOpen && treeId && (
+              <div className="ft-attachment-form">
+                {attError && (
+                  <p className="ft-form-error" role="alert" style={{ marginBottom: 8 }}>
+                    {attError}
+                  </p>
+                )}
+                <div className="ft-name-grid">
+                  <div className="ft-form-field">
+                    <label htmlFor="ft-att-category">Category</label>
+                    <select
+                      id="ft-att-category"
+                      value={attCategory}
+                      onChange={(e) => setAttCategory(e.target.value as 'Photo' | 'Document' | 'Certificate' | 'Story')}
+                    >
+                      <option value="Photo">📷 Photo</option>
+                      <option value="Document">📄 Document / PDF</option>
+                      <option value="Certificate">📜 Certificate</option>
+                      <option value="Story">📖 Story / Letter</option>
+                    </select>
+                  </div>
+                  <div className="ft-form-field">
+                    <label htmlFor="ft-att-title">Title</label>
+                    <input
+                      id="ft-att-title"
+                      maxLength={120}
+                      placeholder="e.g., Wedding Photo 1995"
+                      value={attTitle}
+                      onChange={(e) => setAttTitle(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="ft-form-field" style={{ marginTop: 6 }}>
+                  <label htmlFor="ft-att-file">Choose JPG, PNG, WebP, or PDF (max 2 MB)</label>
+                  <input
+                    id="ft-att-file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+                    onChange={(e) => setAttFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+                <div className="ft-form-field" style={{ marginTop: 6 }}>
+                  <label htmlFor="ft-att-notes">Notes (optional)</label>
+                  <input
+                    id="ft-att-notes"
+                    maxLength={300}
+                    placeholder="Caption or year…"
+                    value={attNotes}
+                    onChange={(e) => setAttNotes(e.target.value)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="ft-btn ft-btn-primary"
+                  style={{ marginTop: 8 }}
+                  disabled={uploadingAtt || !attFile}
+                  onClick={async () => {
+                    if (!attFile || !treeId) return;
+                    setUploadingAtt(true);
+                    setAttError(null);
+                    try {
+                      const created = await uploadMemberAttachment(treeId, member.id, {
+                        file: attFile,
+                        title: attTitle,
+                        category: attCategory,
+                        notes: attNotes,
+                      });
+                      setAttachments((prev) => [created, ...prev]);
+                      setAttFormOpen(false);
+                      setAttFile(null);
+                      setAttTitle('');
+                      setAttNotes('');
+                    } catch (err) {
+                      setAttError(err instanceof Error ? err.message : 'Could not upload file.');
+                    } finally {
+                      setUploadingAtt(false);
+                    }
+                  }}
+                >
+                  {uploadingAtt ? 'Uploading…' : 'Save Attachment'}
+                </button>
+              </div>
+            )}
+
+            {loadingAttachments ? (
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>Loading attachments…</div>
+            ) : attachments.length === 0 ? (
+              <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 4 }}>No photos or documents uploaded yet.</div>
+            ) : (
+              <div className="ft-attachments-grid">
+                {attachments.map((att) => {
+                  const downloadUrl = treeId ? getAttachmentDownloadUrl(treeId, member.id, att.attachmentId) : '#';
+                  const isImage = att.contentType.startsWith('image/');
+                  const canRemove = canEdit || att.uploadedByUserId === currentUserId;
+                  return (
+                    <div key={att.attachmentId} className="ft-attachment-card">
+                      {isImage ? (
+                        <a href={downloadUrl} target="_blank" rel="noopener noreferrer" className="ft-attachment-thumb">
+                          <img src={downloadUrl} alt={att.title} loading="lazy" />
+                        </a>
+                      ) : (
+                        <a href={downloadUrl} target="_blank" rel="noopener noreferrer" className="ft-attachment-doc">
+                          📄 PDF
+                        </a>
+                      )}
+                      <div className="ft-attachment-meta">
+                        <a href={downloadUrl} target="_blank" rel="noopener noreferrer" className="ft-attachment-title">
+                          {att.title}
+                        </a>
+                        <small>
+                          {att.category} · {Math.max(1, Math.round(att.sizeBytes / 1024))} KB
+                        </small>
+                        {att.notes && <small>{att.notes}</small>}
+                      </div>
+                      {canRemove && treeId && (
+                        <button
+                          type="button"
+                          className="ft-btn"
+                          style={{ padding: '2px 7px', fontSize: 11 }}
+                          aria-label={`Delete ${att.title}`}
+                          onClick={async () => {
+                            if (!window.confirm(`Remove "${att.title}"?`)) return;
+                            try {
+                              await deleteMemberAttachment(treeId, member.id, att.attachmentId);
+                              setAttachments((prev) => prev.filter((x) => x.attachmentId !== att.attachmentId));
+                            } catch (err) {
+                              setAttError(err instanceof Error ? err.message : 'Could not delete attachment.');
+                            }
+                          }}
+                        >
+                          &times;
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2280,6 +2481,7 @@ type RelationFinderModalProps = {
 };
 
 export function RelationFinderModal({ open, members, initialA, initialB, onClose }: RelationFinderModalProps) {
+  const { tRelation } = useLanguage();
   const [personA, setPersonA] = useState(initialA);
   const [personB, setPersonB] = useState(initialB);
 
@@ -2333,7 +2535,7 @@ export function RelationFinderModal({ open, members, initialA, initialB, onClose
 
           <div className="ft-path-box">
             <div className="ft-path-result">
-              {bLabel} is {res.label} of {aLabel}
+              {bLabel} — {tRelation(res.label)} ({aLabel})
             </div>
             <div className="ft-path-chain">
               {res.unconnectedReason ||

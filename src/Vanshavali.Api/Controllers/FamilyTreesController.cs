@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
@@ -19,6 +20,8 @@ namespace Vanshavali.Api.Controllers;
 public sealed class FamilyTreesController(
     FamilyProcedureStore store,
     MemberProfileExtrasStore extrasStore,
+    MemberAttachmentsStore attachmentsStore,
+    NotificationsStore notificationsStore,
     GmailEmailSender emailSender) : ControllerBase
 {
     private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web)
@@ -226,9 +229,85 @@ public sealed class FamilyTreesController(
     {
         var result = await extrasStore.UpsertMemberApprovalAsync(
             ActorId, treeId, memberId, input?.ValidationNote, cancellationToken);
+        if (result.Status is { } status)
+            return Problem(statusCode: status, title: result.Message);
+
+        var actorName = User.Identity?.Name ?? "A family member";
+        await notificationsStore.TryNotifyTreeStakeholdersAsync(
+            treeId, memberId, ActorId,
+            "MemberApproved",
+            "Profile validated",
+            $"@{actorName} validated a family profile on the tree.",
+            cancellationToken);
+        return Ok(result.Value);
+    }
+
+    [HttpGet("{treeId:int:min(1)}/members/{memberId:int:min(1)}/attachments")]
+    public async Task<IActionResult> ListAttachments(int treeId, int memberId, CancellationToken cancellationToken)
+    {
+        var result = await attachmentsStore.ListAsync(ActorId, treeId, memberId, cancellationToken);
         return result.Status is { } status
             ? Problem(statusCode: status, title: result.Message)
             : Ok(result.Value);
+    }
+
+    [HttpPost("{treeId:int:min(1)}/members/{memberId:int:min(1)}/attachments")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MemberAttachmentsStore.MaxAttachmentBytes + 64 * 1024)]
+    public async Task<IActionResult> UploadAttachment(
+        int treeId, int memberId, [FromForm] MemberAttachmentUploadInput input, CancellationToken cancellationToken)
+    {
+        var file = input.File;
+        if (file is null || file.Length == 0)
+            return Invalid("Choose a photo or PDF document to upload.");
+        if (file.Length > MemberAttachmentsStore.MaxAttachmentBytes)
+            return Problem(statusCode: 413, title: "Attachments must be 2 MiB or smaller.");
+
+        var bytes = new byte[(int)file.Length];
+        await using var stream = file.OpenReadStream();
+        await stream.ReadExactlyAsync(bytes, cancellationToken);
+
+        var contentType = DetectAttachmentContentType(bytes);
+        if (contentType is null)
+            return Problem(statusCode: 415, title: "Use a JPEG, PNG, WebP image, or PDF document.");
+
+        var safeFileName = Path.GetFileName(string.IsNullOrWhiteSpace(file.FileName) ? "attachment" : file.FileName.Trim());
+        if (safeFileName.Length > 180) safeFileName = safeFileName[..180];
+        var title = string.IsNullOrWhiteSpace(input.Title) ? Path.GetFileNameWithoutExtension(safeFileName) : input.Title.Trim();
+        if (string.IsNullOrWhiteSpace(title)) title = "Family Attachment";
+        if (title.Length > 120) title = title[..120];
+        var category = input.Category is ("Photo" or "Document" or "Certificate" or "Story")
+            ? input.Category
+            : (contentType == "application/pdf" ? "Document" : "Photo");
+
+        var result = await attachmentsStore.SaveAsync(
+            ActorId, treeId, memberId, title, category, safeFileName, contentType, bytes, input.Notes, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : StatusCode(201, result.Value);
+    }
+
+    [HttpGet("{treeId:int:min(1)}/members/{memberId:int:min(1)}/attachments/{attachmentId:int:min(1)}")]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Client)]
+    public async Task<IActionResult> DownloadAttachment(
+        int treeId, int memberId, int attachmentId, CancellationToken cancellationToken)
+    {
+        Response.Headers.XContentTypeOptions = "nosniff";
+        var result = await attachmentsStore.ReadFileAsync(ActorId, treeId, memberId, attachmentId, cancellationToken);
+        if (result.Status is { } status)
+            return Problem(statusCode: status, title: result.Message);
+        var file = result.Value!;
+        return File(file.FileBytes, file.ContentType, enableRangeProcessing: true);
+    }
+
+    [HttpDelete("{treeId:int:min(1)}/members/{memberId:int:min(1)}/attachments/{attachmentId:int:min(1)}")]
+    public async Task<IActionResult> DeleteAttachment(
+        int treeId, int memberId, int attachmentId, CancellationToken cancellationToken)
+    {
+        var result = await attachmentsStore.DeleteAsync(ActorId, treeId, memberId, attachmentId, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : NoContent();
     }
 
     [HttpDelete("{treeId:int:min(1)}/members/{memberId:int:min(1)}/approve")]
@@ -261,8 +340,24 @@ public sealed class FamilyTreesController(
 
     [HttpPost("{treeId:int:min(1)}/members")]
     [RequestSizeLimit(350_000)]
-    public Task<IActionResult> Create(int treeId, MemberInput member, CancellationToken cancellationToken) =>
-        Save(treeId, null, member, cancellationToken);
+    public async Task<IActionResult> Create(int treeId, MemberInput member, CancellationToken cancellationToken)
+    {
+        var actionResult = await Save(treeId, null, member, cancellationToken);
+        if (actionResult is CreatedAtActionResult { Value: JsonElement body } &&
+            body.TryGetProperty("data", out var data) &&
+            data.TryGetProperty("id", out var idEl) &&
+            int.TryParse(idEl.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var createdMemberId))
+        {
+            var actorName = User.Identity?.Name ?? "A member";
+            await notificationsStore.TryNotifyTreeStakeholdersAsync(
+                treeId, createdMemberId, ActorId,
+                "MemberAdded",
+                "New member added",
+                $"@{actorName} added {member.Name.Trim()} to the family tree.",
+                cancellationToken);
+        }
+        return actionResult;
+    }
 
     [HttpPut("{treeId:int:min(1)}/members/{memberId:int:min(1)}")]
     [RequestSizeLimit(350_000)]
@@ -553,5 +648,30 @@ public sealed class FamilyTreesController(
     public sealed record MemberApprovalInput
     {
         [StringLength(250)] public string? ValidationNote { get; init; }
+    }
+
+    public sealed class MemberAttachmentUploadInput
+    {
+        [Required] public required IFormFile File { get; init; }
+        [StringLength(120)] public string? Title { get; init; }
+        [RegularExpression("Photo|Document|Certificate|Story")] public string? Category { get; init; }
+        [StringLength(300)] public string? Notes { get; init; }
+    }
+
+    private static string? DetectAttachmentContentType(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length >= 5 && bytes.StartsWith("%PDF-"u8))
+            return "application/pdf";
+        if (bytes.Length >= 4 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff)
+            return "image/jpeg";
+        if (bytes.Length >= 16 && bytes[0] == 0x89 && bytes[1..].StartsWith("PNG\r\n\u001a\n"u8) &&
+            bytes[12..].StartsWith("IHDR"u8))
+            return "image/png";
+        if (bytes.Length >= 20 && bytes.StartsWith("RIFF"u8) && bytes[8..].StartsWith("WEBP"u8) &&
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]) == bytes.Length - 8 &&
+            (bytes[12..].StartsWith("VP8 "u8) || bytes[12..].StartsWith("VP8L"u8) ||
+                bytes[12..].StartsWith("VP8X"u8)))
+            return "image/webp";
+        return null;
     }
 }

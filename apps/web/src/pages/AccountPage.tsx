@@ -6,7 +6,7 @@ import ProfilePage from './ProfilePage';
 type ProfileRouteProps = {
   session: WebSession | null;
   unavailable: boolean;
-  onNavigate: (route: AppRoute) => void;
+  onNavigate: (route: AppRoute | string) => void;
   onRetry: () => void;
   onSignedOut: () => void;
   onPasswordChanged: () => void;

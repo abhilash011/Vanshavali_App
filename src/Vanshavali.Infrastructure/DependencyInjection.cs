@@ -18,6 +18,8 @@ public static class DependencyInjection
         services.AddSingleton(new DatabaseBootstrapper(connectionString));
         services.AddScoped<FamilyProcedureStore>();
         services.AddScoped<MemberProfileExtrasStore>();
+        services.AddScoped<MemberAttachmentsStore>();
+        services.AddScoped<NotificationsStore>();
         services.AddScoped<UserProfileStore>();
         services.AddScoped<GmailSettingsStore>();
         services.AddScoped<GmailEmailSender>();

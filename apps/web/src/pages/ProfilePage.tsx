@@ -7,13 +7,15 @@ import type { AppRoute } from '../components/AuthLayout';
 import { Icon } from '../components/Icons';
 import { MemberCard } from '../components/MemberCard';
 import { UserCornerIdentity } from '../components/UserCornerIdentity';
+import { useLanguage } from '../i18n/translations';
+import { invalidateDashboardTreesCache } from './dashboardData';
 import { invalidateTreeMembersCache } from './family-tree/familyTreeApi';
 import './dashboard.css';
 import './profile-page.css';
 
 type ProfilePageProps = {
   session: WebSession;
-  onNavigate: (route: AppRoute) => void;
+  onNavigate: (route: AppRoute | string) => void;
   onSignedOut: () => void;
 };
 
@@ -75,7 +77,7 @@ type ProfileFields = {
 
 type Photo = { revision: number; url: string };
 type Notice = { kind: 'error' | 'success'; message: string };
-type Operation = 'save' | 'upload' | 'remove' | 'password';
+type Operation = 'save' | 'upload' | 'remove' | 'password' | 'claim' | 'deactivate';
 
 const PLACE_LABEL_OPTIONS = [
   'Current Home',
@@ -91,6 +93,7 @@ const PLACE_LABEL_OPTIONS = [
 const profilePath = '/api/v1/profile';
 const passwordPath = `${profilePath}/password`;
 const photoPath = `${profilePath}/photo`;
+const claimInvitePath = `${profilePath}/claim-invite`;
 const adminMembersPath = '/api/v1/admin/members';
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxPhotoBytes = 2 * 1024 * 1024;
@@ -320,6 +323,7 @@ function AdminMemberForm({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 export default function ProfilePage({ session, onNavigate, onSignedOut }: ProfilePageProps) {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [fields, setFields] = useState<ProfileFields>({
     fullName: '', email: '', nickname: '', gender: '', dob: '',
@@ -332,6 +336,8 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
   const [detailsNotice, setDetailsNotice] = useState<Notice | null>(null);
   const [passwordNotice, setPasswordNotice] = useState<Notice | null>(null);
   const [photoNotice, setPhotoNotice] = useState<Notice | null>(null);
+  const [claimNotice, setClaimNotice] = useState<Notice | null>(null);
+  const [deactivateNotice, setDeactivateNotice] = useState<Notice | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [photoRevision, setPhotoRevision] = useState(0);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
@@ -339,6 +345,9 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [claimReferNo, setClaimReferNo] = useState('');
+  const [deactivatePassword, setDeactivatePassword] = useState('');
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
@@ -396,6 +405,8 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
     const setNotice =
       kind === 'save' ? setDetailsNotice
       : kind === 'password' ? setPasswordNotice
+      : kind === 'claim' ? setClaimNotice
+      : kind === 'deactivate' ? setDeactivateNotice
       : setPhotoNotice;
     const controller = new AbortController();
     pendingRequest.current = controller;
@@ -408,6 +419,8 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
       const fallback =
         kind === 'save' ? 'Could not save your profile. Check your details and try again.'
         : kind === 'password' ? 'Could not update your password. Check your entries and try again.'
+        : kind === 'claim' ? 'Could not link your Reference No.'
+        : kind === 'deactivate' ? 'Could not deactivate your account.'
         : kind === 'remove' ? 'Could not remove your profile photo. Please try again.'
         : 'Could not upload your profile photo. Please try again.';
       setNotice({ kind: 'error', message: error instanceof Error && error.message ? error.message : fallback });
@@ -568,6 +581,48 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
     });
   }
 
+  function handleClaimInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = claimReferNo.trim().toUpperCase();
+    if (!/^[A-Za-z0-9-]{4,32}$/.test(code)) {
+      setClaimNotice({ kind: 'error', message: 'Enter a valid Reference No (e.g., VSH-4005-8F2K).' });
+      return;
+    }
+    void updateActiveProfile('claim', async (signal) => {
+      const response = await request(claimInvitePath, signal, 'POST', JSON.stringify({ referNo: code }));
+      const next = await readProfile(response, session.userId);
+      if (signal.aborted) return;
+      invalidateDashboardTreesCache();
+      invalidateTreeMembersCache();
+      setProfile(next);
+      setFields(profileFields(next));
+      setClaimReferNo('');
+      setClaimNotice({
+        kind: 'success',
+        message: `Linked to ${next.linkedTreeName || 'your family tree'} via ReferNo ${next.referNo || code}.`,
+      });
+    });
+  }
+
+  function handleDeactivateAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!deactivatePassword) {
+      setDeactivateNotice({ kind: 'error', message: 'Enter your current password to confirm.' });
+      return;
+    }
+    if (!confirmDeactivate) {
+      setDeactivateNotice({ kind: 'error', message: 'Check the confirmation box before deactivating.' });
+      return;
+    }
+    void updateActiveProfile('deactivate', async (signal) => {
+      await request(profilePath, signal, 'DELETE', JSON.stringify({ currentPassword: deactivatePassword }));
+      if (signal.aborted) return;
+      invalidateDashboardTreesCache();
+      invalidateTreeMembersCache();
+      onSignedOut();
+    });
+  }
+
   async function handleSignOut() {
     setSigningOut(true);
     setSignOutFailed(false);
@@ -591,15 +646,15 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
         </a>
         <nav className="dashboard-nav" aria-label="Member navigation">
           <a href="/dashboard" onClick={(event) => { event.preventDefault(); onNavigate('/dashboard'); }}>
-            <Icon name="shield" />Overview
+            <Icon name="shield" />{t('overview')}
           </a>
           <a href="/family-tree" onClick={(event) => { event.preventDefault(); onNavigate('/family-tree'); }}>
-            <Icon name="sprout" />Family trees
+            <Icon name="sprout" />{t('familyTrees')}
           </a>
-          <a href="/profile" aria-current="page"><Icon name="user" />Profile</a>
+          <a href="/profile" aria-current="page"><Icon name="user" />{t('profile')}</a>
         </nav>
         <div className="dashboard-sidebar-footer">
-          <a href="/" onClick={(event) => { event.preventDefault(); onNavigate('/'); }}>Public site <Icon name="next" /></a>
+          <a href="/" onClick={(event) => { event.preventDefault(); onNavigate('/'); }}>{t('visitWebsite')} <Icon name="next" /></a>
         </div>
       </aside>
 
@@ -936,6 +991,83 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
                       <div className="profile-form-actions">
                         <button className="button primary" type="submit" disabled={operation !== null}>
                           {operation === 'password' ? 'Updating…' : 'Update password'}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+
+                  {!profile.linkedMemberId && (
+                    <section className="profile-panel" aria-labelledby="profile-claim-heading">
+                      <header className="profile-panel-heading">
+                        <span className="profile-panel-icon"><Icon name="invite" /></span>
+                        <div>
+                          <h2 id="profile-claim-heading">{t('claimTitle')}</h2>
+                          <p>{t('claimDesc')}</p>
+                        </div>
+                      </header>
+                      <form className="profile-form" onSubmit={handleClaimInvite} aria-busy={operation === 'claim'}>
+                        <fieldset className="profile-form-fields profile-form-fields--single" disabled={operation !== null}>
+                          <label className="profile-label">
+                            Reference No (ReferNo) *
+                            <input
+                              type="text"
+                              required
+                              maxLength={32}
+                              placeholder="e.g., VSH-4005-8F2K"
+                              value={claimReferNo}
+                              onChange={(e) => setClaimReferNo(e.target.value.toUpperCase())}
+                            />
+                          </label>
+                        </fieldset>
+                        {claimNotice && <NoticeMessage notice={claimNotice} />}
+                        <div className="profile-form-actions">
+                          <button className="button primary" type="submit" disabled={operation !== null}>
+                            {operation === 'claim' ? 'Linking…' : 'Link Tree Profile'}
+                          </button>
+                        </div>
+                      </form>
+                    </section>
+                  )}
+
+                  <section className="profile-panel" aria-labelledby="profile-deactivate-heading">
+                    <header className="profile-panel-heading">
+                      <span className="profile-panel-icon"><Icon name="lock" /></span>
+                      <div>
+                        <h2 id="profile-deactivate-heading">{t('deactivateTitle')}</h2>
+                        <p>{t('deactivateDesc')}</p>
+                      </div>
+                    </header>
+                    <form className="profile-form" onSubmit={handleDeactivateAccount} aria-busy={operation === 'deactivate'}>
+                      <fieldset className="profile-form-fields profile-form-fields--single" disabled={operation !== null}>
+                        <label className="profile-label">
+                          Current password *
+                          <input
+                            type="password"
+                            autoComplete="current-password"
+                            required
+                            maxLength={128}
+                            value={deactivatePassword}
+                            onChange={(e) => setDeactivatePassword(e.target.value)}
+                          />
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                          <input
+                            type="checkbox"
+                            checked={confirmDeactivate}
+                            onChange={(e) => setConfirmDeactivate(e.target.checked)}
+                          />
+                          <span>I confirm I want to deactivate this account and sign out everywhere.</span>
+                        </label>
+                      </fieldset>
+                      {deactivateNotice && <NoticeMessage notice={deactivateNotice} />}
+                      <div className="profile-form-actions">
+                        <button
+                          className="button"
+                          type="submit"
+                          disabled={operation !== null}
+                          style={{ background: '#dc2626', color: '#ffffff', borderColor: '#dc2626' }}
+                        >
+                          {operation === 'deactivate' ? 'Deactivating…' : 'Deactivate Account'}
                         </button>
                       </div>
                     </form>

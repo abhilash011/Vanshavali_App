@@ -599,3 +599,131 @@ a.dashboard-identity-link:hover {
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-nav a, .dashboard-sign-out, .dashboard-text-button { transition: background-color .18s ease, border-color .18s ease; }
 }
+
+.dashboard-lang-select {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dashboard-notif-wrap {
+  position: relative;
+}
+
+.dashboard-notif-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.dashboard-notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.dashboard-notif-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(330px, calc(100vw - 24px));
+  max-height: 360px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  z-index: 40;
+  color: #0f172a;
+}
+
+.dashboard-notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px;
+}
+
+.dashboard-notif-clear {
+  border: 0;
+  background: transparent;
+  color: #0284c7;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dashboard-notif-empty {
+  margin: 0;
+  padding: 18px 14px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.dashboard-notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dashboard-notif-item {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+  text-align: left;
+  padding: 10px 12px;
+  display: grid;
+  gap: 3px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.dashboard-notif-item.is-unread {
+  background: #f0f9ff;
+}
+
+.dashboard-notif-item:hover {
+  background: #f8fafc;
+}
+
+.dashboard-notif-item strong {
+  font-size: 12.5px;
+}
+
+.dashboard-notif-item span {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 500;
+}
+
+.dashboard-notif-item small {
+  font-size: 11px;
+  color: #94a3b8;
+}

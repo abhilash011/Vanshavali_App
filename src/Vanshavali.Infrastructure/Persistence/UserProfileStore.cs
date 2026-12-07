@@ -342,6 +342,135 @@ public sealed class UserProfileStore(StoredProcedureDatabase database)
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<ProfileSaveResult> ClaimInviteAsync(int userId, string referNo, CancellationToken cancellationToken)
+    {
+        var cleanRefer = referNo.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(cleanRefer))
+            return new(null, 400, "Enter a valid Reference No.");
+
+        await using var connection = await database.OpenAsync(cancellationToken);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+
+        string? userEmail = null;
+        int? currentLinked = null;
+        await using (var uCmd = Query(connection, transaction,
+            "SELECT Email, LinkedMemberId FROM dbo.Users WITH (UPDLOCK) WHERE UserId = @UserId AND IsActive = 1;",
+            Number("@UserId", userId)))
+        await using (var r = await uCmd.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken))
+        {
+            if (!await r.ReadAsync(cancellationToken))
+                return new(null, 404, "Account not found.");
+            userEmail = r.IsDBNull(0) ? null : r.GetString(0);
+            currentLinked = r.IsDBNull(1) ? null : r.GetInt32(1);
+        }
+
+        if (currentLinked is not null)
+            return new(null, 409, "Your account is already linked to a family tree member.");
+
+        int memberId, treeId;
+        string status;
+        await using (var invCmd = Query(connection, transaction, """
+            SELECT i.MemberId, i.TreeId, i.Status
+            FROM dbo.MemberInvitations i WITH (UPDLOCK)
+            INNER JOIN dbo.FamilyMembers m ON m.MemberId = i.MemberId AND m.TreeId = i.TreeId AND m.IsDeleted = 0
+            WHERE UPPER(i.ReferNo) = @ReferNo;
+            """, Text("@ReferNo", 32, cleanRefer)))
+        await using (var r = await invCmd.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken))
+        {
+            if (!await r.ReadAsync(cancellationToken))
+                return new(null, 404, $"No invitation found for ReferNo \"{cleanRefer}\".");
+            memberId = r.GetInt32(0);
+            treeId = r.GetInt32(1);
+            status = r.GetString(2);
+        }
+
+        if (status == "Validated")
+            return new(null, 409, $"ReferNo {cleanRefer} has already been validated by an account.");
+
+        await using (var ownerCheck = Query(connection, transaction,
+            "SELECT 1 FROM dbo.Users WHERE LinkedMemberId = @MemberId AND IsActive = 1;", Number("@MemberId", memberId)))
+        {
+            if (await ownerCheck.ExecuteScalarAsync(cancellationToken) is not null)
+                return new(null, 409, "This family profile is already linked to another active user.");
+        }
+
+        await using (var updateCmd = Query(connection, transaction, """
+            UPDATE dbo.MemberInvitations
+            SET Status = N'Validated',
+                AcceptedByUserId = @UserId,
+                ValidatedAtUtc = SYSUTCDATETIME(),
+                Email = COALESCE(NULLIF(Email, N''), @UserEmail, Email)
+            WHERE MemberId = @MemberId;
+
+            UPDATE dbo.Users
+            SET LinkedMemberId = @MemberId,
+                IsEmailVerified = 1,
+                UpdatedAtUtc = SYSUTCDATETIME()
+            WHERE UserId = @UserId;
+
+            UPDATE dbo.FamilyMembers
+            SET Email = COALESCE(NULLIF(Email, N''), @UserEmail),
+                UpdatedAtUtc = SYSUTCDATETIME()
+            WHERE MemberId = @MemberId AND TreeId = @TreeId AND IsDeleted = 0;
+            """,
+            Number("@UserId", userId),
+            Number("@MemberId", memberId),
+            Number("@TreeId", treeId),
+            Text("@UserEmail", EmailLength, NullIfBlank(userEmail))))
+        {
+            await updateCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var profile = await ReadAsync(connection, transaction, userId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(profile);
+    }
+
+    public async Task<(bool Ok, int? Status, string? Message)> DeactivateAccountAsync(
+        int userId, CancellationToken cancellationToken)
+    {
+        await using var connection = await database.OpenAsync(cancellationToken);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+
+        string? role = null;
+        await using (var uCmd = Query(connection, transaction,
+            "SELECT Role FROM dbo.Users WITH (UPDLOCK) WHERE UserId = @UserId AND IsActive = 1;",
+            Number("@UserId", userId)))
+        {
+            role = await uCmd.ExecuteScalarAsync(cancellationToken) as string;
+        }
+        if (role is null)
+            return (false, 404, "Account not found.");
+
+        if (role == "Admin")
+        {
+            await using var otherAdminsCmd = Query(connection, transaction,
+                "SELECT COUNT(*) FROM dbo.Users WHERE Role = N'Admin' AND IsActive = 1 AND UserId <> @UserId;",
+                Number("@UserId", userId));
+            var otherAdmins = Convert.ToInt32(await otherAdminsCmd.ExecuteScalarAsync(cancellationToken));
+            if (otherAdmins == 0)
+                return (false, 409, "Assign another Admin before deactivating the only active Admin account.");
+        }
+
+        await using (var deactivateCmd = Query(connection, transaction, """
+            UPDATE dbo.UserSessions
+            SET RevokedAtUtc = SYSUTCDATETIME()
+            WHERE UserId = @UserId AND RevokedAtUtc IS NULL;
+
+            UPDATE dbo.Users
+            SET IsActive = 0,
+                LinkedMemberId = NULL,
+                UpdatedAtUtc = SYSUTCDATETIME()
+            WHERE UserId = @UserId;
+            """, Number("@UserId", userId)))
+        {
+            await deactivateCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return (true, null, null);
+    }
+
     private static async Task<UserProfile?> ReadAsync(
         SqlConnection connection, SqlTransaction? transaction, int userId, CancellationToken cancellationToken)
     {

@@ -18,6 +18,8 @@
     <EmbeddedResource Include="..\..\database\add-member-invites-and-locations.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-invites-and-locations.sql" />
     <EmbeddedResource Include="..\..\database\add-member-places-and-photos.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-places-and-photos.sql" />
     <EmbeddedResource Include="..\..\database\add-member-approvals.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-approvals.sql" />
+    <EmbeddedResource Include="..\..\database\add-member-attachments.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-attachments.sql" />
+    <EmbeddedResource Include="..\..\database\add-notifications-and-selfservice.sql" LogicalName="Vanshavali.Infrastructure.Database.add-notifications-and-selfservice.sql" />
   </ItemGroup>
 
   <PropertyGroup>

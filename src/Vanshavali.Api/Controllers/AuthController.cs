@@ -19,6 +19,7 @@ namespace Vanshavali.Api.Controllers;
 public sealed class AuthController(
     StoredProcedureDatabase database,
     MemberProfileExtrasStore extrasStore,
+    NotificationsStore notificationsStore,
     GmailEmailSender emailSender,
     IPasswordHasher<string> passwords,
     AccountRegistration registration,
@@ -85,6 +86,20 @@ public sealed class AuthController(
                 cancellationToken);
             if (completed.Status is { } status)
                 return Problem(statusCode: status, title: completed.Message);
+
+            if (completed.Value is { } inviteDto)
+            {
+                var inviteLookup = await extrasStore.LookupInviteByReferNoAsync(referNo, cancellationToken);
+                if (inviteLookup is not null)
+                {
+                    await notificationsStore.TryNotifyTreeStakeholdersAsync(
+                        inviteLookup.TreeId, inviteDto.MemberId, newUserId,
+                        "InviteAccepted",
+                        "Referral invite activated",
+                        $"{request.FullName.Trim()} activated ReferNo {referNo} on {inviteLookup.TreeName}.",
+                        cancellationToken);
+                }
+            }
 
             var dispatch = await emailSender.SendAccountValidatedAsync(
                 request.Email.Trim(),
