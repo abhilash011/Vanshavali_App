@@ -53,7 +53,8 @@ public sealed class GmailEmailSender(GmailSettingsStore settingsStore)
             ],
             "If you received this email, your Gmail sender configuration is ready.",
             "Go to Dashboard",
-            $"{appUrl.TrimEnd('/')}/dashboard#dashboard-email");
+            $"{appUrl.TrimEnd('/')}/dashboard#dashboard-email",
+            VanshavaliEmailTemplates.ResolveLogoSrc(appUrl));
         return await SendComposedAsync(toEmail, composed, cancellationToken);
     }
 
@@ -74,9 +75,7 @@ public sealed class GmailEmailSender(GmailSettingsStore settingsStore)
             using var message = new MailMessage
             {
                 From = new MailAddress(credentials.Value.SenderEmail, credentials.Value.SenderName),
-                Subject = composed.Subject,
-                Body = composed.PlainTextBody,
-                IsBodyHtml = false
+                Subject = composed.Subject
             };
             message.To.Add(toEmail);
 
@@ -89,15 +88,21 @@ public sealed class GmailEmailSender(GmailSettingsStore settingsStore)
             LinkedResource? logoResource = null;
             try
             {
-                logoStream = VanshavaliEmailTemplates.OpenLogoStream();
-                if (logoStream is not null)
+                if (composed.HtmlBody.Contains($"cid:{VanshavaliEmailTemplates.LogoContentId}", StringComparison.Ordinal))
                 {
-                    logoResource = new LinkedResource(logoStream, MediaTypeNames.Image.Png)
+                    logoStream = VanshavaliEmailTemplates.OpenLogoStream();
+                    if (logoStream is not null)
                     {
-                        ContentId = VanshavaliEmailTemplates.LogoContentId,
-                        TransferEncoding = TransferEncoding.Base64
-                    };
-                    htmlView.LinkedResources.Add(logoResource);
+                        logoResource = new LinkedResource(logoStream, new ContentType(MediaTypeNames.Image.Png)
+                        {
+                            Name = "vanshavali-logo.png"
+                        })
+                        {
+                            ContentId = VanshavaliEmailTemplates.LogoContentId,
+                            TransferEncoding = TransferEncoding.Base64
+                        };
+                        htmlView.LinkedResources.Add(logoResource);
+                    }
                 }
 
                 message.AlternateViews.Add(plainView);

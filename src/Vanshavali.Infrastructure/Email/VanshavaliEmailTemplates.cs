@@ -26,6 +26,7 @@ internal static class VanshavaliEmailTemplates
     {
         var baseUrl = ExtractOrigin(registerUrl);
         var loginUrl = $"{baseUrl}/login";
+        var logoSrc = ResolveLogoSrc(baseUrl);
         var safeName = string.IsNullOrWhiteSpace(memberName) ? "there" : memberName.Trim();
         var safeTree = string.IsNullOrWhiteSpace(treeName) ? "your family tree" : treeName.Trim();
         var cleanRefer = referNo.Trim().ToUpperInvariant();
@@ -60,7 +61,8 @@ internal static class VanshavaliEmailTemplates
             bullets,
             closingParagraph,
             "Accept Invite & Set Password",
-            registerUrl);
+            registerUrl,
+            logoSrc);
     }
 
     public static ComposedEmail ComposeAccountValidated(
@@ -72,6 +74,7 @@ internal static class VanshavaliEmailTemplates
         var baseUrl = ExtractOrigin(loginUrl);
         var familyTreeUrl = $"{baseUrl}/family-tree";
         var dashboardUrl = $"{baseUrl}/dashboard";
+        var logoSrc = ResolveLogoSrc(baseUrl);
         var safeName = string.IsNullOrWhiteSpace(fullName) ? "there" : fullName.Trim();
         var cleanRefer = string.IsNullOrWhiteSpace(referNo) ? null : referNo.Trim().ToUpperInvariant();
 
@@ -114,7 +117,8 @@ internal static class VanshavaliEmailTemplates
             bullets,
             closingParagraph,
             "Explore Vanshavali",
-            loginUrl);
+            loginUrl,
+            logoSrc);
     }
 
     /// <summary>
@@ -130,8 +134,10 @@ internal static class VanshavaliEmailTemplates
         IReadOnlyList<EmailBullet> bullets,
         string closingParagraph,
         string closingLinkLabel,
-        string closingLinkUrl)
+        string closingLinkUrl,
+        string? logoSrc = null)
     {
+        var resolvedLogoSrc = string.IsNullOrWhiteSpace(logoSrc) ? $"cid:{LogoContentId}" : logoSrc;
         var plain = new StringBuilder();
         plain.AppendLine(greeting);
         plain.AppendLine();
@@ -189,7 +195,7 @@ internal static class VanshavaliEmailTemplates
                           <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="background-color:#fdfbf7;border:1px solid #ece5d5;border-radius:4px;">
                             <tr>
                               <td valign="middle" style="padding:10px 18px 10px 20px;">
-                                <img src="cid:{LogoContentId}" width="72" height="72" alt="Vanshavali" style="display:block;width:72px;height:72px;border:0;outline:none;" />
+                                <img src="{Encode(resolvedLogoSrc)}" width="72" height="72" alt="Vanshavali" style="display:block;width:72px;height:72px;border:0;outline:none;" />
                               </td>
                               <td valign="middle" style="padding:14px 0;">
                                 <div style="width:1px;height:44px;background-color:#d4c8ae;font-size:0;line-height:0;">&nbsp;</div>
@@ -230,6 +236,18 @@ internal static class VanshavaliEmailTemplates
             """;
 
         return new ComposedEmail(subject, plain.ToString(), html);
+    }
+
+    public static string ResolveLogoSrc(string? baseUrl)
+    {
+        if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) &&
+            uri.Scheme == Uri.UriSchemeHttps &&
+            !uri.IsLoopback &&
+            !uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{uri.Scheme}://{uri.Authority}/vanshavali-logo.png";
+        }
+        return $"cid:{LogoContentId}";
     }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
