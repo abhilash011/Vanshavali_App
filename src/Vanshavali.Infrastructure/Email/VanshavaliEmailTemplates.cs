@@ -6,6 +6,8 @@ namespace Vanshavali.Infrastructure.Email;
 internal static class VanshavaliEmailTemplates
 {
     public const string LogoContentId = "vanshavali-logo";
+    public const string DefaultPublicLogoOrigin = "https://vanshavali.runasp.net";
+    public const string PublicLogoPath = "/landing-art/logo-still.png";
 
     public sealed record EmailBullet(string BoldLead, string Description, string LinkLabel, string LinkUrl);
 
@@ -241,13 +243,13 @@ internal static class VanshavaliEmailTemplates
     public static string ResolveLogoSrc(string? baseUrl)
     {
         if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) &&
-            uri.Scheme == Uri.UriSchemeHttps &&
+            (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
             !uri.IsLoopback &&
             !uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase))
         {
-            return $"{uri.Scheme}://{uri.Authority}/vanshavali-logo.png";
+            return $"https://{uri.Authority}{PublicLogoPath}";
         }
-        return $"cid:{LogoContentId}";
+        return $"{DefaultPublicLogoOrigin}{PublicLogoPath}";
     }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
