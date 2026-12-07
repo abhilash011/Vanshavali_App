@@ -30,7 +30,7 @@ import {
   isDeceased,
   yearsSince,
 } from './treeEngine';
-import type { FamilyMember, Gender, LifeStatus, NodePosition } from './types';
+import type { FamilyMember, Gender, LifeStatus, NodePosition, PartnershipType } from './types';
 
 function AvatarImage({ img, gender, deceased }: { img?: string; gender: Gender; deceased: boolean }) {
   const fallback = avatarDataUri(gender, deceased);
@@ -251,8 +251,15 @@ export function MemberDetailsDrawer({
   for (const sid of member.pids) {
     const sp = getById(members, sid);
     if (sp) {
+      const pInfo = member.partnerships?.find((p) => p.partnerId === sid);
+      const baseTag = sp.gender === 'female' ? 'Wife' : sp.gender === 'male' ? 'Husband' : 'Spouse';
+      const statusSuffix =
+        pInfo?.relationshipType && pInfo.relationshipType !== 'Married'
+          ? ` (${pInfo.relationshipType})`
+          : '';
+      const dateSuffix = pInfo?.startDate ? ` · ${pInfo.startDate.slice(0, 4)}` : '';
       relChips.push({
-        tag: sp.gender === 'female' ? 'Wife' : sp.gender === 'male' ? 'Husband' : 'Spouse',
+        tag: `${baseTag}${statusSuffix}${dateSuffix}`,
         person: sp,
       });
     }
@@ -697,6 +704,10 @@ type MemberFormState = {
   fid: string;
   mid: string;
   spouseId: string;
+  partnershipType: PartnershipType;
+  partnershipStartDate: string;
+  partnershipEndDate: string;
+  partnershipIsCurrent: boolean;
   occupation: string;
   bloodGroup: string;
   birthplace: string;
@@ -806,6 +817,10 @@ function toInitialForm(
       fid: '',
       mid: '',
       spouseId: '',
+      partnershipType: 'Married',
+      partnershipStartDate: '',
+      partnershipEndDate: '',
+      partnershipIsCurrent: true,
       occupation: '',
       bloodGroup: '',
       birthplace: '',
@@ -823,6 +838,8 @@ function toInitialForm(
   const parsed = splitFullName(member.name);
   const marriedFemale =
     parsed.title === 'Mrs' || (member.gender === 'female' && member.pids.length > 0);
+  const primarySpouseId = member.pids[0] || '';
+  const primaryPartnership = member.partnerships?.find((p) => p.partnerId === primarySpouseId);
   return {
     title: parsed.title || (marriedFemale ? 'Mrs' : ''),
     firstName: parsed.firstName,
@@ -839,7 +856,14 @@ function toInitialForm(
     tribute: member.tribute || '',
     fid: member.fid || '',
     mid: member.mid || '',
-    spouseId: member.pids[0] || '',
+    spouseId: primarySpouseId,
+    partnershipType: primaryPartnership?.relationshipType ?? 'Married',
+    partnershipStartDate: primaryPartnership?.startDate || '',
+    partnershipEndDate: primaryPartnership?.endDate || '',
+    partnershipIsCurrent:
+      primaryPartnership?.isCurrent ??
+      ((primaryPartnership?.relationshipType ?? 'Married') !== 'Divorced' &&
+        (primaryPartnership?.relationshipType ?? 'Married') !== 'Widowed'),
     occupation: member.occupation || '',
     bloodGroup: member.bloodGroup || '',
     birthplace: member.birthplace || '',
@@ -1159,7 +1183,21 @@ export function MemberFormModal({
         tribute: deceased ? form.tribute.trim() : '',
         fid: form.fid || null,
         mid: form.mid || null,
-        pids: form.spouseId ? [form.spouseId] : [],
+        pids: form.spouseId
+          ? [form.spouseId, ...(editingMember?.pids.filter((id) => id !== form.spouseId && id !== editingMember.pids[0]) ?? [])]
+          : [],
+        partnerships: form.spouseId
+          ? [
+              {
+                partnerId: form.spouseId,
+                relationshipType: form.partnershipType,
+                startDate: form.partnershipStartDate,
+                endDate: form.partnershipEndDate,
+                isCurrent: form.partnershipIsCurrent,
+              },
+              ...(editingMember?.partnerships?.filter((p) => p.partnerId !== form.spouseId && p.partnerId !== editingMember.pids[0]) ?? []),
+            ]
+          : [],
         occupation: form.occupation.trim(),
         bloodGroup: form.bloodGroup.trim(),
         birthplace: form.birthplace.trim(),
@@ -1547,12 +1585,20 @@ export function MemberFormModal({
                       value={form.spouseId}
                       onChange={(e) => {
                         const nextSpouse = e.target.value;
+                        const existingRel = editingMember?.partnerships?.find((p) => p.partnerId === nextSpouse);
                         setForm((prev) => {
+                          const nextType = existingRel?.relationshipType ?? 'Married';
                           const nextMarried =
-                            prev.gender === 'female' ? Boolean(nextSpouse) || prev.isMarriedFemale : false;
+                            prev.gender === 'female'
+                              ? (Boolean(nextSpouse) && nextType === 'Married') || prev.isMarriedFemale
+                              : false;
                           return {
                             ...prev,
                             spouseId: nextSpouse,
+                            partnershipType: nextType,
+                            partnershipStartDate: existingRel?.startDate || '',
+                            partnershipEndDate: existingRel?.endDate || '',
+                            partnershipIsCurrent: existingRel?.isCurrent ?? (nextType === 'Married' || nextType === 'Partner'),
                             isMarriedFemale: nextMarried,
                             title: nextMarried ? 'Mrs' : prev.title,
                             ...suggestNamePartsFromRelations(
@@ -1576,6 +1622,59 @@ export function MemberFormModal({
                       ))}
                     </select>
                   </div>
+                  {form.spouseId && (
+                    <div className="ft-form-field full ft-partnership-fieldset">
+                      <div className="ft-partnership-title">Partnership Details</div>
+                      <div className="ft-name-grid">
+                        <div className="ft-form-field">
+                          <label htmlFor="ft-f-partner-type">Relationship Status</label>
+                          <select
+                            id="ft-f-partner-type"
+                            value={form.partnershipType}
+                            onChange={(e) => {
+                              const nextType = e.target.value as PartnershipType;
+                              setForm((prev) => ({
+                                ...prev,
+                                partnershipType: nextType,
+                                partnershipIsCurrent: nextType === 'Married' || nextType === 'Partner',
+                              }));
+                            }}
+                          >
+                            <option value="Married">♥ Married</option>
+                            <option value="Partner">∞ Partner</option>
+                            <option value="Divorced">✕ Divorced</option>
+                            <option value="Widowed">✦ Widowed</option>
+                          </select>
+                        </div>
+                        <div className="ft-form-field">
+                          <label htmlFor="ft-f-partner-start">Start / Marriage Date</label>
+                          <input
+                            id="ft-f-partner-start"
+                            type="date"
+                            value={form.partnershipStartDate}
+                            onChange={(e) => setForm((prev) => ({ ...prev, partnershipStartDate: e.target.value }))}
+                          />
+                        </div>
+                        <div className="ft-form-field">
+                          <label htmlFor="ft-f-partner-end">End Date (optional)</label>
+                          <input
+                            id="ft-f-partner-end"
+                            type="date"
+                            value={form.partnershipEndDate}
+                            onChange={(e) => setForm((prev) => ({ ...prev, partnershipEndDate: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                      <label className="ft-inline-check" style={{ marginTop: 6 }}>
+                        <input
+                          type="checkbox"
+                          checked={form.partnershipIsCurrent}
+                          onChange={(e) => setForm((prev) => ({ ...prev, partnershipIsCurrent: e.target.checked }))}
+                        />
+                        <span>Current active partnership</span>
+                      </label>
+                    </div>
+                  )}
                   <div className="ft-form-field full">
                     <label htmlFor="ft-f-notes">Biography / Notes</label>
                     <textarea

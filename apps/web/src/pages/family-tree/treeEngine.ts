@@ -433,6 +433,9 @@ export function collectLinks(treeRoot: TreeUnit | null, positions: Record<string
       const x2 = rightPos.x;
       const y2 = rightPos.y + CARD_H / 2;
       const eitherDeceased = isDeceased(prevMember) || isDeceased(sp);
+      const relInfo =
+        prevMember.partnerships?.find((p) => p.partnerId === sp.id) ??
+        sp.partnerships?.find((p) => p.partnerId === prevMember.id);
 
       links.push({
         id: `sp-${prevMember.id}-${sp.id}`,
@@ -444,7 +447,11 @@ export function collectLinks(treeRoot: TreeUnit | null, positions: Record<string
         y2,
         mx: (x1 + x2) / 2,
         my: (y1 + y2) / 2,
-        gold: eitherDeceased,
+        gold: eitherDeceased || relInfo?.relationshipType === 'Widowed',
+        relationshipType: relInfo?.relationshipType ?? 'Married',
+        startDate: relInfo?.startDate,
+        endDate: relInfo?.endDate,
+        isCurrent: relInfo?.isCurrent ?? true,
       });
     });
 

@@ -390,6 +390,10 @@ public sealed class FamilyTreesController(
         if (member.PartnerIds is not null)
             foreach (var partner in member.PartnerIds)
                 yield return partner;
+        if (member.Partnerships is not null)
+            foreach (var item in member.Partnerships)
+                if (item?.PartnerId is { } pid)
+                    yield return pid;
     }
 
     private static bool TryLegacyKey(JsonElement? value, out string? key)
@@ -417,6 +421,7 @@ public sealed class FamilyTreesController(
         [JsonPropertyName("fid")] public JsonElement? FatherId { get; init; }
         [JsonPropertyName("mid")] public JsonElement? MotherId { get; init; }
         [JsonPropertyName("pids"), MaxLength(1000)] public JsonElement[]? PartnerIds { get; init; }
+        [JsonPropertyName("partnerships"), MaxLength(100)] public PartnerDetailsInput[]? Partnerships { get; init; }
         [StringLength(150)] public string? PassingPlace { get; init; }
         [StringLength(150)] public string? RestingPlace { get; init; }
         [StringLength(200)] public string? CauseOfDeath { get; init; }
@@ -436,10 +441,29 @@ public sealed class FamilyTreesController(
                 yield return new("Use yyyy-MM-dd for date of birth.", new[] { nameof(Dob) });
             if (!ValidDate(Dod))
                 yield return new("Use yyyy-MM-dd for date of passing.", new[] { nameof(Dod) });
+            if (Partnerships is not null)
+            {
+                foreach (var p in Partnerships)
+                {
+                    if (!ValidDate(p.StartDate))
+                        yield return new("Use yyyy-MM-dd for partnership start date.", new[] { nameof(Partnerships) });
+                    if (!ValidDate(p.EndDate))
+                        yield return new("Use yyyy-MM-dd for partnership end date.", new[] { nameof(Partnerships) });
+                }
+            }
         }
 
         private static bool ValidDate(string? value) => string.IsNullOrEmpty(value) ||
             DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+    }
+
+    public sealed record PartnerDetailsInput
+    {
+        public JsonElement? PartnerId { get; init; }
+        [RegularExpression("Married|Partner|Divorced|Widowed")] public string? RelationshipType { get; init; }
+        public string? StartDate { get; init; }
+        public string? EndDate { get; init; }
+        public bool? IsCurrent { get; init; }
     }
 
     public sealed record TreeInput

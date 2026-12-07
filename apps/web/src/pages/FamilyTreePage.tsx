@@ -7,6 +7,7 @@ import { getCachedDashboardTrees, getDashboardTrees } from './dashboardData';
 import type { DashboardTree } from './dashboardData';
 import { FamilyTreeCanvas } from './family-tree/FamilyTreeCanvas';
 import type { ViewportTransform } from './family-tree/FamilyTreeCanvas';
+import { FamilyMapModal } from './family-tree/FamilyMapModal';
 import {
   ImportMembersModal,
   InviteShareActions,
@@ -158,6 +159,7 @@ export default function FamilyTreePage({
   const [memorialItems, setMemorialItems] = useState<TreeMemorialItem[] | null>(null);
   const [loadingMemorials, setLoadingMemorials] = useState(false);
   const [trashModalOpen, setTrashModalOpen] = useState(false);
+  const [mapModalOpen, setMapModalOpen] = useState(false);
   const [deletedMembers, setDeletedMembers] = useState<DeletedTreeMember[]>([]);
   const [loadingDeleted, setLoadingDeleted] = useState(false);
   const [exportingChart, setExportingChart] = useState(false);
@@ -448,6 +450,8 @@ export default function FamilyTreePage({
       else if (importModalOpen) setImportModalOpen(false);
       else if (relModalOpen) setRelModalOpen(false);
       else if (memorialModalOpen) setMemorialModalOpen(false);
+      else if (trashModalOpen) setTrashModalOpen(false);
+      else if (mapModalOpen) setMapModalOpen(false);
       else if (searchOpen) setSearchOpen(false);
       else if (selectedId) setSelectedId(null);
     }
@@ -464,6 +468,8 @@ export default function FamilyTreePage({
     importModalOpen,
     relModalOpen,
     memorialModalOpen,
+    trashModalOpen,
+    mapModalOpen,
     searchOpen,
     selectedId,
   ]);
@@ -477,8 +483,22 @@ export default function FamilyTreePage({
         const shouldLink = saved.pids.includes(m.id);
         const currentlyLinked = m.pids.includes(saved.id);
         if (m.id === saved.id) return saved;
-        if (shouldLink && !currentlyLinked) return { ...m, pids: [...m.pids, saved.id] };
-        if (!shouldLink && currentlyLinked) return { ...m, pids: m.pids.filter((p) => p !== saved.id) };
+        const savedRel = saved.partnerships?.find((p) => p.partnerId === m.id);
+        if (shouldLink) {
+          const nextPids = currentlyLinked ? m.pids : [...m.pids, saved.id];
+          const filteredRel = (m.partnerships ?? []).filter((p) => p.partnerId !== saved.id);
+          const syncedRel = savedRel
+            ? [...filteredRel, { ...savedRel, partnerId: saved.id }]
+            : filteredRel;
+          return { ...m, pids: nextPids, partnerships: syncedRel };
+        }
+        if (currentlyLinked) {
+          return {
+            ...m,
+            pids: m.pids.filter((p) => p !== saved.id),
+            partnerships: (m.partnerships ?? []).filter((p) => p.partnerId !== saved.id),
+          };
+        }
         return m;
       });
       if (isNew) next.push(saved);
@@ -1144,6 +1164,12 @@ export default function FamilyTreePage({
           )}
 
           {activeTreeId && (
+            <button className="ft-btn" type="button" onClick={() => setMapModalOpen(true)}>
+              🗺 Family Map
+            </button>
+          )}
+
+          {activeTreeId && (
             <button className="ft-btn" type="button" onClick={handleOpenTrashModal}>
               🗑 Deleted Members
             </button>
@@ -1438,6 +1464,18 @@ export default function FamilyTreePage({
         onClose={() => setTrashModalOpen(false)}
         onRestore={handleRestoreDeletedMember}
         onPermanentDelete={handlePermanentDeleteDeletedMember}
+      />
+
+      <FamilyMapModal
+        open={mapModalOpen}
+        members={members}
+        placesByMemberId={placesByMemberId}
+        locationsByMemberId={locationsByMemberId}
+        onClose={() => setMapModalOpen(false)}
+        onSelectMember={(id) => {
+          centerOnNode(id);
+          setSelectedId(id);
+        }}
       />
     </div>
   );

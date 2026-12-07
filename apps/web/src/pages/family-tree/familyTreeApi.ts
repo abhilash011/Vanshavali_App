@@ -1,7 +1,7 @@
 import { AuthRequestError } from '../../auth/webSession';
 import type { DashboardTree } from '../dashboardData';
 import { invalidateDashboardTreesCache } from '../dashboardData';
-import type { FamilyMember, Gender, LifeStatus } from './types';
+import type { FamilyMember, Gender, LifeStatus, MemberPartnership, PartnershipType } from './types';
 
 export type TreeSearchHit = {
   id: string;
@@ -136,6 +136,12 @@ function asStatus(value: unknown, dod: string): LifeStatus {
   return 'Living';
 }
 
+function asPartnershipType(value: unknown): PartnershipType {
+  const normalized = asString(value).trim();
+  if (normalized === 'Partner' || normalized === 'Divorced' || normalized === 'Widowed') return normalized;
+  return 'Married';
+}
+
 export function normalizeMember(raw: unknown): FamilyMember | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
@@ -146,6 +152,25 @@ export function normalizeMember(raw: unknown): FamilyMember | null {
   const dod = asString(r.dod).slice(0, 10);
   const rawPids = Array.isArray(r.pids) ? r.pids : [];
   const pids = rawPids.map((pid) => asString(pid).trim()).filter(Boolean);
+  const rawPartnerships = Array.isArray(r.partnerships) ? r.partnerships : [];
+  const partnerships: MemberPartnership[] = rawPartnerships
+    .map((item): MemberPartnership | null => {
+      if (typeof item !== 'object' || item === null) return null;
+      const p = item as Record<string, unknown>;
+      const partnerId = asString(p.partnerId).trim();
+      if (!partnerId) return null;
+      const relationshipType = asPartnershipType(p.relationshipType);
+      return {
+        partnerId,
+        relationshipType,
+        startDate: asString(p.startDate).slice(0, 10),
+        endDate: asString(p.endDate).slice(0, 10),
+        isCurrent: typeof p.isCurrent === 'boolean'
+          ? p.isCurrent
+          : relationshipType === 'Married' || relationshipType === 'Partner',
+      };
+    })
+    .filter((p): p is MemberPartnership => p !== null);
 
   return {
     id,
@@ -161,6 +186,7 @@ export function normalizeMember(raw: unknown): FamilyMember | null {
     fid: asNullableId(r.fid),
     mid: asNullableId(r.mid),
     pids,
+    partnerships,
     occupation: asString(r.occupation),
     bloodGroup: asString(r.bloodGroup),
     birthplace: asString(r.birthplace),
@@ -197,6 +223,13 @@ function toMemberPayload(member: Omit<FamilyMember, 'id'>) {
     fid: member.fid || null,
     mid: member.mid || null,
     pids: member.pids,
+    partnerships: member.partnerships?.map((p) => ({
+      partnerId: p.partnerId,
+      relationshipType: p.relationshipType,
+      startDate: p.startDate || null,
+      endDate: p.endDate || null,
+      isCurrent: p.isCurrent,
+    })),
     passingPlace: member.status === 'Deceased' ? (member.passingPlace || null) : null,
     restingPlace: member.status === 'Deceased' ? (member.restingPlace || null) : null,
     causeOfDeath: member.status === 'Deceased' ? (member.causeOfDeath || null) : null,

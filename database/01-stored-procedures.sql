@@ -227,6 +227,23 @@ BEGIN
                         ) x
                         INNER JOIN dbo.FamilyMembers sp ON sp.MemberId = x.SpouseId AND sp.IsDeleted = 0
                     ), '[]'))                                               AS pids,
+                    JSON_QUERY(ISNULL((
+                        SELECT
+                            CAST(sp.MemberId AS VARCHAR(20))                AS partnerId,
+                            x.RelationshipType                              AS relationshipType,
+                            CONVERT(VARCHAR(10), x.StartDate, 23)           AS startDate,
+                            CONVERT(VARCHAR(10), x.EndDate, 23)             AS endDate,
+                            x.IsCurrent                                     AS isCurrent
+                        FROM (
+                            SELECT p.Member2Id AS SpouseId, p.RelationshipType, p.StartDate, p.EndDate, p.IsCurrent
+                            FROM dbo.MemberPartnerships p WHERE p.Member1Id = m.MemberId
+                            UNION ALL
+                            SELECT p.Member1Id AS SpouseId, p.RelationshipType, p.StartDate, p.EndDate, p.IsCurrent
+                            FROM dbo.MemberPartnerships p WHERE p.Member2Id = m.MemberId
+                        ) x
+                        INNER JOIN dbo.FamilyMembers sp ON sp.MemberId = x.SpouseId AND sp.IsDeleted = 0
+                        FOR JSON PATH
+                    ), '[]'))                                               AS partnerships,
                     ISNULL(m.Occupation, '')                                AS occupation,
                     ISNULL(m.BloodGroup, '')                                AS bloodGroup,
                     ISNULL(m.Birthplace, '')                                AS birthplace,
@@ -280,6 +297,23 @@ BEGIN
                         ) x
                         INNER JOIN dbo.FamilyMembers sp ON sp.MemberId = x.SpouseId AND sp.IsDeleted = 0
                     ), '[]'))                                               AS pids,
+                    JSON_QUERY(ISNULL((
+                        SELECT
+                            CAST(sp.MemberId AS VARCHAR(20))                AS partnerId,
+                            x.RelationshipType                              AS relationshipType,
+                            CONVERT(VARCHAR(10), x.StartDate, 23)           AS startDate,
+                            CONVERT(VARCHAR(10), x.EndDate, 23)             AS endDate,
+                            x.IsCurrent                                     AS isCurrent
+                        FROM (
+                            SELECT p.Member2Id AS SpouseId, p.RelationshipType, p.StartDate, p.EndDate, p.IsCurrent
+                            FROM dbo.MemberPartnerships p WHERE p.Member1Id = m.MemberId
+                            UNION ALL
+                            SELECT p.Member1Id AS SpouseId, p.RelationshipType, p.StartDate, p.EndDate, p.IsCurrent
+                            FROM dbo.MemberPartnerships p WHERE p.Member2Id = m.MemberId
+                        ) x
+                        INNER JOIN dbo.FamilyMembers sp ON sp.MemberId = x.SpouseId AND sp.IsDeleted = 0
+                        FOR JSON PATH
+                    ), '[]'))                                               AS partnerships,
                     ISNULL(m.Occupation, '')                                AS occupation,
                     ISNULL(m.BloodGroup, '')                                AS bloodGroup,
                     ISNULL(m.Birthplace, '')                                AS birthplace,
@@ -526,37 +560,95 @@ BEGIN
                 DELETE FROM dbo.MemberMemorials WHERE MemberId = @TargetId;
             END;
 
-            IF JSON_QUERY(@JsonPayload, N'$.pids') IS NOT NULL
+            IF JSON_QUERY(@JsonPayload, N'$.pids') IS NOT NULL OR JSON_QUERY(@JsonPayload, N'$.partnerships') IS NOT NULL
             BEGIN
-                DECLARE @Spouses TABLE (SpouseId INT PRIMARY KEY);
+                DECLARE @Spouses TABLE (
+                    SpouseId         INT          PRIMARY KEY,
+                    RelationshipType NVARCHAR(20) NOT NULL,
+                    StartDate        DATE         NULL,
+                    EndDate          DATE         NULL,
+                    IsCurrent        BIT          NOT NULL
+                );
 
-                INSERT INTO @Spouses (SpouseId)
-                SELECT DISTINCT TRY_CAST([value] AS INT)
-                FROM OPENJSON(@JsonPayload, N'$.pids')
-                WHERE TRY_CAST([value] AS INT) IS NOT NULL
-                  AND TRY_CAST([value] AS INT) <> @TargetId
-                  AND EXISTS (
-                      SELECT 1 FROM dbo.FamilyMembers fm
-                      WHERE fm.MemberId = TRY_CAST([value] AS INT) AND fm.IsDeleted = 0
-                  );
+                ;WITH RawSpouses AS (
+                    SELECT
+                        TRY_CAST(j.partnerId AS INT) AS SpouseId,
+                        CASE
+                            WHEN j.relationshipType IN (N'Married', N'Partner', N'Divorced', N'Widowed') THEN j.relationshipType
+                            ELSE N'Married'
+                        END AS RelationshipType,
+                        TRY_CAST(NULLIF(j.startDate, '') AS DATE) AS StartDate,
+                        TRY_CAST(NULLIF(j.endDate, '') AS DATE) AS EndDate,
+                        CASE
+                            WHEN j.isCurrent IS NOT NULL THEN j.isCurrent
+                            WHEN j.relationshipType IN (N'Divorced', N'Widowed') THEN CAST(0 AS BIT)
+                            ELSE CAST(1 AS BIT)
+                        END AS IsCurrent,
+                        1 AS Priority
+                    FROM OPENJSON(ISNULL(JSON_QUERY(@JsonPayload, N'$.partnerships'), N'[]')) WITH (
+                        partnerId        NVARCHAR(20) '$.partnerId',
+                        relationshipType NVARCHAR(20) '$.relationshipType',
+                        startDate        NVARCHAR(20) '$.startDate',
+                        endDate          NVARCHAR(20) '$.endDate',
+                        isCurrent        BIT          '$.isCurrent'
+                    ) j
+                    WHERE TRY_CAST(j.partnerId AS INT) IS NOT NULL
+
+                    UNION ALL
+
+                    SELECT
+                        TRY_CAST(p.[value] AS INT) AS SpouseId,
+                        N'Married'                 AS RelationshipType,
+                        NULL                       AS StartDate,
+                        NULL                       AS EndDate,
+                        CAST(1 AS BIT)             AS IsCurrent,
+                        2                          AS Priority
+                    FROM OPENJSON(ISNULL(JSON_QUERY(@JsonPayload, N'$.pids'), N'[]')) p
+                    WHERE TRY_CAST(p.[value] AS INT) IS NOT NULL
+                ),
+                DedupSpouses AS (
+                    SELECT
+                        r.SpouseId,
+                        r.RelationshipType,
+                        r.StartDate,
+                        r.EndDate,
+                        r.IsCurrent,
+                        ROW_NUMBER() OVER (PARTITION BY r.SpouseId ORDER BY r.Priority ASC) AS rn
+                    FROM RawSpouses r
+                    INNER JOIN dbo.FamilyMembers fm ON fm.MemberId = r.SpouseId AND fm.IsDeleted = 0
+                    WHERE r.SpouseId <> @TargetId
+                )
+                INSERT INTO @Spouses (SpouseId, RelationshipType, StartDate, EndDate, IsCurrent)
+                SELECT SpouseId, RelationshipType, StartDate, EndDate, IsCurrent
+                FROM DedupSpouses
+                WHERE rn = 1;
 
                 DELETE p
                 FROM dbo.MemberPartnerships p
                 WHERE (p.Member1Id = @TargetId AND p.Member2Id NOT IN (SELECT SpouseId FROM @Spouses))
                    OR (p.Member2Id = @TargetId AND p.Member1Id NOT IN (SELECT SpouseId FROM @Spouses));
 
-                INSERT INTO dbo.MemberPartnerships (Member1Id, Member2Id, RelationshipType, IsCurrent)
-                SELECT
-                    CASE WHEN @TargetId < s.SpouseId THEN @TargetId ELSE s.SpouseId END,
-                    CASE WHEN @TargetId < s.SpouseId THEN s.SpouseId ELSE @TargetId END,
-                    N'Married',
-                    1
-                FROM @Spouses s
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM dbo.MemberPartnerships p
-                    WHERE p.Member1Id = CASE WHEN @TargetId < s.SpouseId THEN @TargetId ELSE s.SpouseId END
-                      AND p.Member2Id = CASE WHEN @TargetId < s.SpouseId THEN s.SpouseId ELSE @TargetId END
-                );
+                MERGE dbo.MemberPartnerships AS tgt
+                USING (
+                    SELECT
+                        CASE WHEN @TargetId < s.SpouseId THEN @TargetId ELSE s.SpouseId END AS Member1Id,
+                        CASE WHEN @TargetId < s.SpouseId THEN s.SpouseId ELSE @TargetId END AS Member2Id,
+                        s.RelationshipType,
+                        s.StartDate,
+                        s.EndDate,
+                        s.IsCurrent
+                    FROM @Spouses s
+                ) AS src
+                   ON tgt.Member1Id = src.Member1Id AND tgt.Member2Id = src.Member2Id
+                WHEN MATCHED THEN
+                    UPDATE SET
+                        RelationshipType = src.RelationshipType,
+                        StartDate        = src.StartDate,
+                        EndDate          = src.EndDate,
+                        IsCurrent        = src.IsCurrent
+                WHEN NOT MATCHED THEN
+                    INSERT (Member1Id, Member2Id, RelationshipType, StartDate, EndDate, IsCurrent)
+                    VALUES (src.Member1Id, src.Member2Id, src.RelationshipType, src.StartDate, src.EndDate, src.IsCurrent);
             END;
 
             COMMIT TRANSACTION;

@@ -390,21 +390,36 @@ export function FamilyTreeCanvas({
               {links.map((link) => {
                 const isHighlighted = hoveredId !== null && link.ids.includes(hoveredId);
                 if (link.kind === 'spouse') {
+                  const relType = link.relationshipType ?? 'Married';
+                  const isDivorced = relType === 'Divorced';
+                  const isWidowed = relType === 'Widowed';
+                  const badgeSymbol = isDivorced ? '✕' : isWidowed ? '✦' : relType === 'Partner' ? '∞' : '♥';
+                  const badgeStroke = isDivorced ? '#64748b' : link.gold ? '#d97706' : '#e11d48';
+                  const badgeFill = isDivorced ? '#f8fafc' : link.gold ? '#fffbeb' : '#ffffff';
+                  const titleText = [
+                    relType,
+                    link.startDate ? `since ${link.startDate}` : '',
+                    link.endDate ? `to ${link.endDate}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
                   return (
                     <g key={link.id}>
+                      <title>{titleText}</title>
                       <line
-                        className={`ft-spouse-line${link.gold ? ' gold-spouse' : ''}${isHighlighted ? ' highlight' : ''}`}
+                        className={`ft-spouse-line${link.gold ? ' gold-spouse' : ''}${isDivorced ? ' divorced-spouse' : ''}${isHighlighted ? ' highlight' : ''}`}
                         x1={link.x1}
                         y1={link.y1}
                         x2={link.x2}
                         y2={link.y2}
+                        strokeDasharray={isDivorced ? '5 4' : undefined}
                       />
                       <circle
                         cx={link.mx}
                         cy={link.my}
                         r={10.5}
-                        fill={link.gold ? '#fffbeb' : '#ffffff'}
-                        stroke={link.gold ? '#d97706' : '#e11d48'}
+                        fill={badgeFill}
+                        stroke={badgeStroke}
                         strokeWidth={1.6}
                       />
                       <text
@@ -412,9 +427,9 @@ export function FamilyTreeCanvas({
                         y={(link.my ?? 0) + 4}
                         textAnchor="middle"
                         fontSize={11}
-                        fill={link.gold ? '#d97706' : '#e11d48'}
+                        fill={badgeStroke}
                       >
-                        ♥
+                        {badgeSymbol}
                       </text>
                     </g>
                   );

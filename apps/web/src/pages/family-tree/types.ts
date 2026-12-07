@@ -1,5 +1,14 @@
 export type Gender = 'male' | 'female' | 'other';
 export type LifeStatus = 'Living' | 'Deceased';
+export type PartnershipType = 'Married' | 'Partner' | 'Divorced' | 'Widowed';
+
+export type MemberPartnership = {
+  partnerId: string;
+  relationshipType: PartnershipType;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+};
 
 export type FamilyMember = {
   id: string;
@@ -15,6 +24,7 @@ export type FamilyMember = {
   fid: string | null;
   mid: string | null;
   pids: string[];
+  partnerships?: MemberPartnership[];
   occupation: string;
   bloodGroup: string;
   birthplace: string;
@@ -54,6 +64,10 @@ export type TreeLink = {
   mx?: number;
   my?: number;
   gold: boolean;
+  relationshipType?: PartnershipType;
+  startDate?: string;
+  endDate?: string;
+  isCurrent?: boolean;
 };
 
 export const CARD_W = 250;
