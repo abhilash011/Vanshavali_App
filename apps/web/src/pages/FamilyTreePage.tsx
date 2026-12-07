@@ -164,6 +164,14 @@ export default function FamilyTreePage({
   const [trashModalOpen, setTrashModalOpen] = useState(false);
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [milestonesOpen, setMilestonesOpen] = useState(false);
+  const [actionsDrawerOpen, setActionsDrawerOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth > 760,
+  );
+  const closeDrawerOnMobile = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 760) {
+      setActionsDrawerOpen(false);
+    }
+  }, []);
   const [deletedMembers, setDeletedMembers] = useState<DeletedTreeMember[]>([]);
   const [loadingDeleted, setLoadingDeleted] = useState(false);
   const [exportingChart, setExportingChart] = useState(false);
@@ -459,6 +467,7 @@ export default function FamilyTreePage({
       else if (milestonesOpen) setMilestonesOpen(false);
       else if (searchOpen) setSearchOpen(false);
       else if (selectedId) setSelectedId(null);
+      else if (actionsDrawerOpen && window.innerWidth <= 760) setActionsDrawerOpen(false);
     }
 
     document.addEventListener('click', handleDocClick);
@@ -476,6 +485,7 @@ export default function FamilyTreePage({
     trashModalOpen,
     mapModalOpen,
     milestonesOpen,
+    actionsDrawerOpen,
     searchOpen,
     selectedId,
   ]);
@@ -967,6 +977,15 @@ export default function FamilyTreePage({
           >
             ← Dashboard
           </a>
+          <button
+            type="button"
+            className={`ft-btn ft-tools-toggle${actionsDrawerOpen ? ' is-active' : ''}`}
+            aria-expanded={actionsDrawerOpen}
+            aria-controls="ft-left-actions-drawer"
+            onClick={() => setActionsDrawerOpen((prev) => !prev)}
+          >
+            {t('tools')}
+          </button>
           <div className="ft-brand">🌳 Family Tree Explorer</div>
         </div>
 
@@ -1040,7 +1059,32 @@ export default function FamilyTreePage({
         <UserCornerIdentity compact session={session} onNavigate={onNavigate} />
       </header>
 
-      <aside className="ft-left-dock" aria-label="Family tree tools">
+      {actionsDrawerOpen && (
+        <div
+          className="ft-left-backdrop"
+          aria-hidden="true"
+          onClick={() => setActionsDrawerOpen(false)}
+        />
+      )}
+
+      <aside
+        id="ft-left-actions-drawer"
+        className={`ft-left-dock${actionsDrawerOpen ? ' is-open' : ' is-closed'}`}
+        aria-label="Family tree tools"
+        aria-hidden={!actionsDrawerOpen}
+      >
+        <div className="ft-left-card ft-left-drawer-header">
+          <span>{t('tools')}</span>
+          <button
+            type="button"
+            className="ft-btn ft-left-hide-btn"
+            onClick={() => setActionsDrawerOpen(false)}
+            aria-label={t('hideTools')}
+          >
+            ✕ {t('hideTools')}
+          </button>
+        </div>
+
         {activeTreeId && members.length > 0 && (
           <div className="ft-left-card ft-left-zoom-row">
             <button
@@ -1120,6 +1164,7 @@ export default function FamilyTreePage({
               onClick={() => {
                 setModalError(null);
                 setMemberModalState({ open: true, member: null });
+                closeDrawerOnMobile();
               }}
             >
               {t('addMember')}
@@ -1127,7 +1172,14 @@ export default function FamilyTreePage({
           )}
 
           {activeTreeId && (
-            <button className="ft-btn" type="button" onClick={() => setRelModalOpen(true)}>
+            <button
+              className="ft-btn"
+              type="button"
+              onClick={() => {
+                setRelModalOpen(true);
+                closeDrawerOnMobile();
+              }}
+            >
               {t('relationFinder')}
             </button>
           )}
@@ -1138,6 +1190,7 @@ export default function FamilyTreePage({
             onClick={() => {
               setModalError(null);
               setTreeModalState({ open: true, tree: null });
+              closeDrawerOnMobile();
             }}
           >
             {t('newTree')}
@@ -1150,6 +1203,7 @@ export default function FamilyTreePage({
               onClick={() => {
                 setModalError(null);
                 setTreeModalState({ open: true, tree: activeTree });
+                closeDrawerOnMobile();
               }}
             >
               {t('treeSettings')}
@@ -1163,6 +1217,7 @@ export default function FamilyTreePage({
               onClick={() => {
                 setModalError(null);
                 setImportModalOpen(true);
+                closeDrawerOnMobile();
               }}
             >
               {t('importBtn')}
@@ -1170,20 +1225,41 @@ export default function FamilyTreePage({
           )}
 
           {activeTreeId && (
-            <button className="ft-btn" type="button" onClick={() => setMapModalOpen(true)}>
+            <button
+              className="ft-btn"
+              type="button"
+              onClick={() => {
+                setMapModalOpen(true);
+                closeDrawerOnMobile();
+              }}
+            >
               {t('familyMap')}
             </button>
           )}
 
           {activeTreeId && (
-            <button className="ft-btn" type="button" onClick={() => setMilestonesOpen(true)}>
-              {t('milestones')}
+            <button
+              className="ft-btn"
+              type="button"
+              onClick={() => {
+                void handleOpenTrashModal();
+                closeDrawerOnMobile();
+              }}
+            >
+              {t('deletedMembers')}
             </button>
           )}
 
           {activeTreeId && (
-            <button className="ft-btn" type="button" onClick={handleOpenTrashModal}>
-              {t('deletedMembers')}
+            <button
+              className="ft-btn"
+              type="button"
+              onClick={() => {
+                setMilestonesOpen(true);
+                closeDrawerOnMobile();
+              }}
+            >
+              {t('milestones')}
             </button>
           )}
 
