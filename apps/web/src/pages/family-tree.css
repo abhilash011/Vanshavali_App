@@ -1208,6 +1208,52 @@
   color: #92400e;
 }
 
+.ft-approvals-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ft-approval-row {
+  padding: 7px 10px;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  font-size: 12px;
+}
+
+.ft-approval-author {
+  color: #166534;
+}
+
+.ft-approval-user {
+  color: var(--ft-muted);
+}
+
+.ft-approval-note {
+  margin-top: 3px;
+  color: #1e293b;
+}
+
+.ft-approval-actions {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.ft-approval-input {
+  width: 100%;
+  border: 1px solid var(--ft-border);
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.ft-approval-input:focus {
+  border-color: var(--ft-male);
+}
+
 .ft-map-link {
   color: var(--ft-male);
   font-weight: 600;

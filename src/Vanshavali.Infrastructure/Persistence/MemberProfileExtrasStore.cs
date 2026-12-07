@@ -44,11 +44,21 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
 
     public sealed record MemberPhotoData(string ContentType, byte[] PhotoBytes);
 
+    public sealed record MemberApprovalDto(
+        int ApprovalId,
+        int MemberId,
+        int ApprovedByUserId,
+        string ApproverUsername,
+        string ApproverName,
+        string? ValidationNote,
+        DateTime ApprovedAtUtc);
+
     public sealed record TreeMetadataDto(
         IReadOnlyList<MemberInvitationDto> Invitations,
         IReadOnlyList<MemberLocationDto> Locations,
         IReadOnlyList<MemberPlaceDto> Places,
-        IReadOnlyList<int> CreatedMemberIds);
+        IReadOnlyList<int> CreatedMemberIds,
+        IReadOnlyList<MemberApprovalDto> Approvals);
 
     public sealed record InviteLookupDto(
         string ReferNo,
@@ -110,6 +120,13 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
             FROM dbo.FamilyMembers m
             WHERE m.TreeId = @TreeId AND m.CreatedByUserId = @UserId AND m.IsDeleted = 0
             ORDER BY m.MemberId;
+
+            SELECT a.ApprovalId, a.MemberId, a.ApprovedByUserId, u.Username, u.FullName, a.ValidationNote, a.ApprovedAtUtc
+            FROM dbo.MemberApprovals a
+            INNER JOIN dbo.FamilyMembers m ON m.MemberId = a.MemberId AND m.TreeId = @TreeId AND m.IsDeleted = 0
+            INNER JOIN dbo.Users u ON u.UserId = a.ApprovedByUserId AND u.IsActive = 1
+            WHERE a.TreeId = @TreeId
+            ORDER BY a.ApprovedAtUtc DESC, a.ApprovalId DESC;
             """;
 
         await using var command = Query(connection, null, sql, Number("@TreeId", treeId), Number("@UserId", userId));
@@ -164,7 +181,21 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
             createdMemberIds.Add(reader.GetInt32(0));
         }
 
-        return new(new(invitations, locations, places, createdMemberIds));
+        await reader.NextResultAsync(cancellationToken);
+        var approvals = new List<MemberApprovalDto>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            approvals.Add(new(
+                reader.GetInt32(0),
+                reader.GetInt32(1),
+                reader.GetInt32(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5),
+                reader.GetDateTime(6)));
+        }
+
+        return new(new(invitations, locations, places, createdMemberIds, approvals));
     }
 
     public async Task<StoreResult<MemberInvitationDto>> UpsertInvitationAsync(
@@ -733,6 +764,109 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
         return await reader.ReadAsync(cancellationToken) ? new(reader.GetBoolean(0), reader.GetString(1)) : null;
     }
 
+    public async Task<StoreResult<IReadOnlyList<MemberApprovalDto>>> UpsertMemberApprovalAsync(
+        int userId, int treeId, int memberId, string? validationNote, CancellationToken cancellationToken)
+    {
+        await using var connection = await database.OpenAsync(cancellationToken);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+
+        var access = await GetTreeAccessAsync(connection, treeId, userId, cancellationToken, transaction);
+        if (access is null)
+            return new(null, 404, "Family tree not found.");
+
+        const string memberSql = """
+            SELECT u.LinkedMemberId
+            FROM dbo.FamilyMembers m
+            INNER JOIN dbo.Users u ON u.UserId = @UserId AND u.IsActive = 1
+            WHERE m.MemberId = @MemberId AND m.TreeId = @TreeId AND m.IsDeleted = 0;
+            """;
+        int? linkedMemberId;
+        await using (var checkCmd = Query(connection, transaction, memberSql,
+            Number("@MemberId", memberId), Number("@TreeId", treeId), Number("@UserId", userId)))
+        await using (var r = await checkCmd.ExecuteReaderAsync(cancellationToken))
+        {
+            if (!await r.ReadAsync(cancellationToken))
+                return new(null, 404, "Family member not found.");
+            linkedMemberId = r.IsDBNull(0) ? null : r.GetInt32(0);
+        }
+
+        if (linkedMemberId == memberId)
+            return new(null, 400, "Edit your own profile directly; validations are for other family members.");
+
+        const string upsertSql = """
+            MERGE dbo.MemberApprovals AS tgt
+            USING (SELECT @MemberId AS MemberId, @UserId AS ApprovedByUserId) AS src
+               ON tgt.MemberId = src.MemberId AND tgt.ApprovedByUserId = src.ApprovedByUserId
+            WHEN MATCHED THEN
+                UPDATE SET TreeId = @TreeId, ValidationNote = @ValidationNote, ApprovedAtUtc = SYSUTCDATETIME()
+            WHEN NOT MATCHED THEN
+                INSERT (TreeId, MemberId, ApprovedByUserId, ValidationNote)
+                VALUES (@TreeId, @MemberId, @UserId, @ValidationNote);
+            """;
+        await using (var upsertCmd = Query(connection, transaction, upsertSql,
+            Number("@TreeId", treeId), Number("@MemberId", memberId), Number("@UserId", userId),
+            Text("@ValidationNote", 250, NullIfBlank(validationNote))))
+        {
+            await upsertCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var list = await ReadApprovalsForMemberAsync(connection, transaction, treeId, memberId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(list);
+    }
+
+    public async Task<StoreResult<IReadOnlyList<MemberApprovalDto>>> DeleteMemberApprovalAsync(
+        int userId, int treeId, int memberId, CancellationToken cancellationToken)
+    {
+        await using var connection = await database.OpenAsync(cancellationToken);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+
+        var access = await GetTreeAccessAsync(connection, treeId, userId, cancellationToken, transaction);
+        if (access is null)
+            return new(null, 404, "Family tree not found.");
+
+        const string delSql = """
+            DELETE FROM dbo.MemberApprovals
+            WHERE TreeId = @TreeId AND MemberId = @MemberId AND ApprovedByUserId = @UserId;
+            """;
+        await using (var delCmd = Query(connection, transaction, delSql,
+            Number("@TreeId", treeId), Number("@MemberId", memberId), Number("@UserId", userId)))
+        {
+            await delCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var list = await ReadApprovalsForMemberAsync(connection, transaction, treeId, memberId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(list);
+    }
+
+    private static async Task<IReadOnlyList<MemberApprovalDto>> ReadApprovalsForMemberAsync(
+        SqlConnection connection, SqlTransaction transaction, int treeId, int memberId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT a.ApprovalId, a.MemberId, a.ApprovedByUserId, u.Username, u.FullName, a.ValidationNote, a.ApprovedAtUtc
+            FROM dbo.MemberApprovals a
+            INNER JOIN dbo.Users u ON u.UserId = a.ApprovedByUserId AND u.IsActive = 1
+            WHERE a.TreeId = @TreeId AND a.MemberId = @MemberId
+            ORDER BY a.ApprovedAtUtc DESC, a.ApprovalId DESC;
+            """;
+        await using var cmd = Query(connection, transaction, sql, Number("@TreeId", treeId), Number("@MemberId", memberId));
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        var items = new List<MemberApprovalDto>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            items.Add(new(
+                reader.GetInt32(0),
+                reader.GetInt32(1),
+                reader.GetInt32(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5),
+                reader.GetDateTime(6)));
+        }
+        return items;
+    }
+
     private async Task<(int Status, string Message)?> CheckMemberWriteAccessAsync(
         SqlConnection connection, SqlTransaction transaction, int treeId, int memberId, int userId,
         CancellationToken cancellationToken)
@@ -742,22 +876,25 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
             return (404, "Family tree not found.");
 
         const string ownerSql = """
-            SELECT CreatedByUserId FROM dbo.FamilyMembers
-            WHERE MemberId = @MemberId AND TreeId = @TreeId AND IsDeleted = 0;
+            SELECT m.CreatedByUserId, u.LinkedMemberId
+            FROM dbo.FamilyMembers m
+            INNER JOIN dbo.Users u ON u.UserId = @UserId
+            WHERE m.MemberId = @MemberId AND m.TreeId = @TreeId AND m.IsDeleted = 0;
             """;
         await using var cmd = Query(connection, transaction, ownerSql,
-            Number("@MemberId", memberId), Number("@TreeId", treeId));
+            Number("@MemberId", memberId), Number("@TreeId", treeId), Number("@UserId", userId));
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
             return (404, "Family member not found.");
 
         var createdByUserId = reader.IsDBNull(0) ? (int?)null : reader.GetInt32(0);
+        var linkedMemberId = reader.IsDBNull(1) ? (int?)null : reader.GetInt32(1);
         if (access.Owner || access.Role is ("Editor" or "Admin"))
             return null;
 
-        return createdByUserId == userId
+        return createdByUserId == userId || linkedMemberId == memberId
             ? null
-            : (403, "You can only update details for family members that you added.");
+            : (403, "You can only update details for your own profile or family members that you added.");
     }
 
     private sealed record TreeAccess(bool Owner, string Role);

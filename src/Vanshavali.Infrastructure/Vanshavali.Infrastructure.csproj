@@ -17,6 +17,7 @@
     <EmbeddedResource Include="..\..\database\create-user-profiles.sql" LogicalName="Vanshavali.Infrastructure.Database.create-user-profiles.sql" />
     <EmbeddedResource Include="..\..\database\add-member-invites-and-locations.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-invites-and-locations.sql" />
     <EmbeddedResource Include="..\..\database\add-member-places-and-photos.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-places-and-photos.sql" />
+    <EmbeddedResource Include="..\..\database\add-member-approvals.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-approvals.sql" />
   </ItemGroup>
 
   <PropertyGroup>

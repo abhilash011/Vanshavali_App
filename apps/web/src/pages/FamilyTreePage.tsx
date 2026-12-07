@@ -18,6 +18,7 @@ import {
 } from './family-tree/FamilyTreeOverlays';
 import type { MemberSaveExtras } from './family-tree/FamilyTreeOverlays';
 import {
+  approveMember,
   createFamilyTree,
   createTreeMember,
   deleteFamilyTree,
@@ -28,6 +29,7 @@ import {
   getCachedTreeMembers,
   importTreeMembers,
   restoreTreeMember,
+  revokeMemberApproval,
   saveMemberInvite,
   saveMemberPlaces,
   searchTreeMembers,
@@ -39,6 +41,7 @@ import {
   uploadMemberPhoto,
 } from './family-tree/familyTreeApi';
 import type {
+  MemberApprovalInfo,
   MemberInvitationInfo,
   MemberLocationInfo,
   MemberPlaceInfo,
@@ -119,6 +122,7 @@ export default function FamilyTreePage({
   const [locationsByMemberId, setLocationsByMemberId] = useState<Record<string, MemberLocationInfo>>({});
   const [placesByMemberId, setPlacesByMemberId] = useState<Record<string, MemberPlaceInfo[]>>({});
   const [createdMemberIds, setCreatedMemberIds] = useState<string[]>([]);
+  const [approvalsByMemberId, setApprovalsByMemberId] = useState<Record<string, MemberApprovalInfo[]>>({});
   const [inviteNotice, setInviteNotice] = useState<MemberInvitationInfo | null>(null);
   const [focalId, setFocalId] = useState<string>(() =>
     pickInitialFocal(initialCachedMembers, session?.linkedMemberId),
@@ -165,11 +169,13 @@ export default function FamilyTreePage({
 
   const canEditTree = activeTree?.canEdit === true;
   const canAddMembers = Boolean(activeTree);
+  const myLinkedMemberId = session?.linkedMemberId ? String(session.linkedMemberId) : null;
   const createdMemberIdSet = useMemo(() => new Set(createdMemberIds), [createdMemberIds]);
   const canEditMember = useCallback(
     (memberId: string | null | undefined) =>
-      canEditTree || (Boolean(memberId) && createdMemberIdSet.has(memberId!)),
-    [canEditTree, createdMemberIdSet],
+      canEditTree ||
+      (Boolean(memberId) && (memberId === myLinkedMemberId || createdMemberIdSet.has(memberId!))),
+    [canEditTree, myLinkedMemberId, createdMemberIdSet],
   );
 
   const effectiveRootId = useMemo(() => {
@@ -333,11 +339,13 @@ export default function FamilyTreePage({
           setLocationsByMemberId(metadata.locationsByMemberId);
           setPlacesByMemberId(metadata.placesByMemberId);
           setCreatedMemberIds(metadata.createdMemberIds);
+          setApprovalsByMemberId(metadata.approvalsByMemberId);
         } else {
           setInvitationsByMemberId({});
           setLocationsByMemberId({});
           setPlacesByMemberId({});
           setCreatedMemberIds([]);
+          setApprovalsByMemberId({});
         }
         setActiveRootId(pickInitialRoot(loaded, activeTree?.defaultRootMemberId));
         setFocalId((prev) => (getById(loaded, prev) ? prev : pickInitialFocal(loaded, session.linkedMemberId)));
@@ -514,6 +522,34 @@ export default function FamilyTreePage({
       setModalError(error instanceof Error ? error.message : 'Could not save family member.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleApproveMember(memberId: string, validationNote?: string | null) {
+    if (!activeTreeId) return;
+    try {
+      const updated = await approveMember(activeTreeId, memberId, validationNote);
+      setApprovalsByMemberId((prev) => ({ ...prev, [memberId]: updated }));
+    } catch (error) {
+      if (error instanceof AuthRequestError && error.status === 401) {
+        onSignedOut();
+        return;
+      }
+      throw error;
+    }
+  }
+
+  async function handleRevokeApproval(memberId: string) {
+    if (!activeTreeId) return;
+    try {
+      const updated = await revokeMemberApproval(activeTreeId, memberId);
+      setApprovalsByMemberId((prev) => ({ ...prev, [memberId]: updated }));
+    } catch (error) {
+      if (error instanceof AuthRequestError && error.status === 401) {
+        onSignedOut();
+        return;
+      }
+      throw error;
     }
   }
 
@@ -1024,7 +1060,7 @@ export default function FamilyTreePage({
             Showing Lineage:{' '}
             <strong>{rootPerson ? `${rootPerson.name}'s Tree` : activeTree.treeName}</strong>
           </span>
-          {!canEditTree && <span className="ft-tree-access">Member · Add &amp; edit own added</span>}
+          {!canEditTree && <span className="ft-tree-access">Member · Edit own / added · Validate others</span>}
           {showReturnMain && (
             <button type="button" onClick={handleReturnMainTree}>
               ← Return to Main Tree
@@ -1149,8 +1185,11 @@ export default function FamilyTreePage({
         invitation={selectedMember ? (invitationsByMemberId[selectedMember.id] ?? null) : null}
         location={selectedMember ? (locationsByMemberId[selectedMember.id] ?? null) : null}
         places={selectedMember ? (placesByMemberId[selectedMember.id] ?? []) : []}
+        approvals={selectedMember ? (approvalsByMemberId[selectedMember.id] ?? []) : []}
+        currentUserId={session.userId}
         isDefaultRoot={Boolean(selectedMember && activeTree?.defaultRootMemberId === Number.parseInt(selectedMember.id, 10))}
         canEdit={canEditMember(selectedMember?.id)}
+        canApproveOther={Boolean(selectedMember && selectedMember.id !== myLinkedMemberId)}
         canSetDefaultRoot={canEditTree}
         isAdmin={session.role === 'Admin'}
         saving={saving}
@@ -1167,6 +1206,8 @@ export default function FamilyTreePage({
           setMemberModalState({ open: true, member: m });
         }}
         onDelete={handleDeleteMember}
+        onApproveMember={handleApproveMember}
+        onRevokeApproval={handleRevokeApproval}
         onSendInviteEmail={handleSendInviteEmail}
       />
 

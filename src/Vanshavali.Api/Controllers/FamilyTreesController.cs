@@ -220,6 +220,28 @@ public sealed class FamilyTreesController(
         return File(result.Value!.PhotoBytes, result.Value.ContentType);
     }
 
+    [HttpPost("{treeId:int:min(1)}/members/{memberId:int:min(1)}/approve")]
+    public async Task<IActionResult> ApproveMember(
+        int treeId, int memberId, MemberApprovalInput? input, CancellationToken cancellationToken)
+    {
+        var result = await extrasStore.UpsertMemberApprovalAsync(
+            ActorId, treeId, memberId, input?.ValidationNote, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : Ok(result.Value);
+    }
+
+    [HttpDelete("{treeId:int:min(1)}/members/{memberId:int:min(1)}/approve")]
+    public async Task<IActionResult> RevokeMemberApproval(
+        int treeId, int memberId, CancellationToken cancellationToken)
+    {
+        var result = await extrasStore.DeleteMemberApprovalAsync(
+            ActorId, treeId, memberId, cancellationToken);
+        return result.Status is { } status
+            ? Problem(statusCode: status, title: result.Message)
+            : Ok(result.Value);
+    }
+
     [HttpGet("{treeId:int:min(1)}/members/{memberId:int:min(1)}")]
     public Task<IActionResult> Member(int treeId, int memberId, CancellationToken cancellationToken) =>
         Execute(treeId, "GET_BY_ID_JSON", cancellationToken, memberId: memberId);
@@ -498,5 +520,10 @@ public sealed class FamilyTreesController(
     public sealed record MemberPhotoUploadInput
     {
         [Required, StringLength(1_100_000)] public required string DataUrl { get; init; }
+    }
+
+    public sealed record MemberApprovalInput
+    {
+        [StringLength(250)] public string? ValidationNote { get; init; }
     }
 }

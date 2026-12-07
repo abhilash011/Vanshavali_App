@@ -13,6 +13,7 @@ public sealed class DatabaseBootstrapper(string connectionString)
         "Vanshavali.Infrastructure.Database.create-user-profiles.sql",
         "Vanshavali.Infrastructure.Database.add-member-invites-and-locations.sql",
         "Vanshavali.Infrastructure.Database.add-member-places-and-photos.sql",
+        "Vanshavali.Infrastructure.Database.add-member-approvals.sql",
     ];
 
     private static readonly Regex BatchSplitter = new(

@@ -67,11 +67,22 @@ export type MemberPlaceInfo = {
   updatedAtUtc?: string;
 };
 
+export type MemberApprovalInfo = {
+  approvalId: number;
+  memberId: number;
+  approvedByUserId: number;
+  approverUsername: string;
+  approverName: string;
+  validationNote: string | null;
+  approvedAtUtc: string;
+};
+
 export type TreeMemberMetadata = {
   invitationsByMemberId: Record<string, MemberInvitationInfo>;
   locationsByMemberId: Record<string, MemberLocationInfo>;
   placesByMemberId: Record<string, MemberPlaceInfo[]>;
   createdMemberIds: string[];
+  approvalsByMemberId: Record<string, MemberApprovalInfo[]>;
 };
 
 const treeMembersCache = new Map<number, FamilyMember[]>();
@@ -461,6 +472,7 @@ export async function fetchTreeMetadata(treeId: number, signal: AbortSignal): Pr
     locations?: MemberLocationInfo[];
     places?: MemberPlaceInfo[];
     createdMemberIds?: number[];
+    approvals?: MemberApprovalInfo[];
   };
 
   const invitationsByMemberId: Record<string, MemberInvitationInfo> = {};
@@ -479,7 +491,13 @@ export async function fetchTreeMetadata(treeId: number, signal: AbortSignal): Pr
     placesByMemberId[key].push(place);
   }
   const createdMemberIds = (payload.createdMemberIds ?? []).map((id) => String(id));
-  return { invitationsByMemberId, locationsByMemberId, placesByMemberId, createdMemberIds };
+  const approvalsByMemberId: Record<string, MemberApprovalInfo[]> = {};
+  for (const approval of payload.approvals ?? []) {
+    const key = String(approval.memberId);
+    if (!approvalsByMemberId[key]) approvalsByMemberId[key] = [];
+    approvalsByMemberId[key].push(approval);
+  }
+  return { invitationsByMemberId, locationsByMemberId, placesByMemberId, createdMemberIds, approvalsByMemberId };
 }
 
 export async function saveMemberPlaces(
@@ -580,6 +598,44 @@ export async function sendMemberInviteEmail(
   if (response.status === 401) throw new AuthRequestError(401);
   if (!response.ok) throw new Error(await readErrorMessage(response));
   return response.json() as Promise<MemberInvitationInfo>;
+}
+
+export async function approveMember(
+  treeId: number,
+  memberId: string,
+  validationNote?: string | null,
+): Promise<MemberApprovalInfo[]> {
+  const response = await fetch(
+    `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/approve`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-Vanshavali-Web': '1' },
+      body: JSON.stringify({ validationNote: validationNote?.trim() || null }),
+    },
+  );
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json() as Promise<MemberApprovalInfo[]>;
+}
+
+export async function revokeMemberApproval(
+  treeId: number,
+  memberId: string,
+): Promise<MemberApprovalInfo[]> {
+  const response = await fetch(
+    `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/approve`,
+    {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'X-Vanshavali-Web': '1' },
+    },
+  );
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json() as Promise<MemberApprovalInfo[]>;
 }
 
 export async function saveMemberLocation(

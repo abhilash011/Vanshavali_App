@@ -7,6 +7,7 @@ import {
   buildWhatsAppInviteUrl,
 } from './familyTreeApi';
 import type {
+  MemberApprovalInfo,
   MemberInvitationInfo,
   MemberLocationInfo,
   MemberPlaceInfo,
@@ -168,8 +169,11 @@ type MemberDetailsDrawerProps = {
   invitation: MemberInvitationInfo | null;
   location: MemberLocationInfo | null;
   places: readonly MemberPlaceInfo[];
+  approvals: readonly MemberApprovalInfo[];
+  currentUserId: number;
   isDefaultRoot: boolean;
   canEdit: boolean;
+  canApproveOther: boolean;
   canSetDefaultRoot?: boolean;
   isAdmin: boolean;
   saving?: boolean;
@@ -180,6 +184,8 @@ type MemberDetailsDrawerProps = {
   onSetDefaultRoot: (id: string) => void;
   onEdit: (member: FamilyMember) => void;
   onDelete: (member: FamilyMember, permanent?: boolean) => void;
+  onApproveMember?: (memberId: string, validationNote?: string | null) => Promise<void>;
+  onRevokeApproval?: (memberId: string) => Promise<void>;
   onSendInviteEmail?: (memberId: string, email?: string | null, referNo?: string | null) => Promise<MemberInvitationInfo | null>;
 };
 
@@ -196,8 +202,11 @@ export function MemberDetailsDrawer({
   invitation,
   location,
   places,
+  approvals,
+  currentUserId,
   isDefaultRoot,
   canEdit,
+  canApproveOther,
   canSetDefaultRoot = canEdit,
   isAdmin,
   saving = false,
@@ -208,8 +217,20 @@ export function MemberDetailsDrawer({
   onSetDefaultRoot,
   onEdit,
   onDelete,
+  onApproveMember,
+  onRevokeApproval,
   onSendInviteEmail,
 }: MemberDetailsDrawerProps) {
+  const myApproval = member ? approvals.find((a) => a.approvedByUserId === currentUserId) ?? null : null;
+  const [validationNote, setValidationNote] = useState(myApproval?.validationNote ?? '');
+  const [approving, setApproving] = useState(false);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValidationNote(myApproval?.validationNote ?? '');
+    setApprovalError(null);
+  }, [member?.id, myApproval?.validationNote]);
+
   if (!member) {
     return <aside className="ft-drawer" aria-hidden="true" />;
   }
@@ -501,6 +522,91 @@ export function MemberDetailsDrawer({
               </div>
             </>
           ) : null}
+          <div className="ft-detail-item full">
+            <div className="ft-detail-label">
+              Family Validations &amp; Approvals ({approvals.length})
+            </div>
+            {approvals.length > 0 ? (
+              <div className="ft-approvals-list">
+                {approvals.map((appItem) => (
+                  <div key={appItem.approvalId} className="ft-approval-row">
+                    <div>
+                      <strong className="ft-approval-author">✓ {appItem.approverName}</strong>{' '}
+                      <small className="ft-approval-user">(@{appItem.approverUsername})</small>
+                      {appItem.validationNote && (
+                        <div className="ft-approval-note">{appItem.validationNote}</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="ft-detail-value" style={{ fontWeight: 400, color: '#64748b' }}>
+                No family validations yet.
+              </div>
+            )}
+
+            {canApproveOther && onApproveMember && (
+              <div className="ft-approval-actions">
+                {!canEdit && (
+                  <small className="ft-helper-text">
+                    Existing member added by another user — you can give validation and approve this profile.
+                  </small>
+                )}
+                <input
+                  type="text"
+                  maxLength={250}
+                  className="ft-approval-input"
+                  placeholder="Optional validation note (e.g., Confirmed details & relation)"
+                  value={validationNote}
+                  disabled={approving}
+                  onChange={(e) => setValidationNote(e.target.value)}
+                />
+                {approvalError && <small style={{ color: '#b91c1c' }}>{approvalError}</small>}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="ft-btn ft-btn-gold"
+                    disabled={approving}
+                    onClick={async () => {
+                      setApproving(true);
+                      setApprovalError(null);
+                      try {
+                        await onApproveMember(member.id, validationNote);
+                      } catch (error) {
+                        setApprovalError(error instanceof Error ? error.message : 'Could not save validation.');
+                      } finally {
+                        setApproving(false);
+                      }
+                    }}
+                  >
+                    {approving ? 'Saving…' : myApproval ? '✓ Update Validation' : '✓ Validate & Approve'}
+                  </button>
+                  {myApproval && onRevokeApproval && (
+                    <button
+                      type="button"
+                      className="ft-btn"
+                      disabled={approving}
+                      onClick={async () => {
+                        setApproving(true);
+                        setApprovalError(null);
+                        try {
+                          await onRevokeApproval(member.id);
+                        } catch (error) {
+                          setApprovalError(error instanceof Error ? error.message : 'Could not withdraw validation.');
+                        } finally {
+                          setApproving(false);
+                        }
+                      }}
+                    >
+                      Withdraw Approval
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="ft-detail-item full">
             <div className="ft-detail-label">Notes / Biography</div>
             <div className="ft-detail-value" style={{ fontWeight: 400 }}>

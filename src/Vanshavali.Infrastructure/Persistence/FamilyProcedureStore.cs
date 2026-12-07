@@ -68,23 +68,26 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
         if (memberId is { } id)
         {
             const string memberSql = """
-                SELECT CreatedByUserId FROM dbo.FamilyMembers
-                WHERE MemberId = @MemberId AND TreeId = @TreeId
-                  AND (@IncludeDeleted = 1 OR IsDeleted = 0)
-                  AND (@DeletedOnly = 0 OR IsDeleted = 1);
+                SELECT m.CreatedByUserId, u.LinkedMemberId
+                FROM dbo.FamilyMembers m
+                INNER JOIN dbo.Users u ON u.UserId = @UserId
+                WHERE m.MemberId = @MemberId AND m.TreeId = @TreeId
+                  AND (@IncludeDeleted = 1 OR m.IsDeleted = 0)
+                  AND (@DeletedOnly = 0 OR m.IsDeleted = 1);
                 """;
             await using var member = Query(connection, transaction, memberSql,
-                Number("@MemberId", id), Number("@TreeId", treeId),
+                Number("@MemberId", id), Number("@TreeId", treeId), Number("@UserId", userId),
                 Flag("@IncludeDeleted", action == "RESTORE" || hardDelete), Flag("@DeletedOnly", action == "RESTORE"));
             await using var memberReader = await member.ExecuteReaderAsync(cancellationToken);
             if (!await memberReader.ReadAsync(cancellationToken))
                 return new(null, 404, "Family member not found.");
 
             var createdByUserId = memberReader.IsDBNull(0) ? (int?)null : memberReader.GetInt32(0);
+            var linkedMemberId = memberReader.IsDBNull(1) ? (int?)null : memberReader.GetInt32(1);
             await memberReader.DisposeAsync();
 
-            if (write && !access.CanEdit && createdByUserId != userId)
-                return new(null, 403, "You can only edit or delete family members that you added.");
+            if (write && !access.CanEdit && createdByUserId != userId && linkedMemberId != id)
+                return new(null, 403, "You can only edit or delete your own profile or family members that you added.");
 
             if ((action == "DELETE" || (action == "UPDATE_JSON" && payload is not null)) &&
                 await HasCrossTreeLinksAsync(connection, transaction, treeId, id, cancellationToken))
