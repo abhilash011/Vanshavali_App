@@ -14,6 +14,7 @@ import {
   MemberFormModal,
   MemorialGalleryModal,
   RelationFinderModal,
+  TrashMembersModal,
   TreeFormModal,
 } from './family-tree/FamilyTreeOverlays';
 import type { MemberSaveExtras } from './family-tree/FamilyTreeOverlays';
@@ -23,6 +24,7 @@ import {
   createTreeMember,
   deleteFamilyTree,
   deleteTreeMember,
+  fetchDeletedTreeMembers,
   fetchTreeMembers,
   fetchTreeMemorials,
   fetchTreeMetadata,
@@ -41,6 +43,7 @@ import {
   uploadMemberPhoto,
 } from './family-tree/familyTreeApi';
 import type {
+  DeletedTreeMember,
   MemberApprovalInfo,
   MemberInvitationInfo,
   MemberLocationInfo,
@@ -49,6 +52,7 @@ import type {
   TreeMutationInput,
   TreeSearchHit,
 } from './family-tree/familyTreeApi';
+import { exportTreeAsGedcom, exportTreeAsPng, exportTreeAsSvg } from './family-tree/treeExport';
 import {
   assignCoordinates,
   buildVisualTree,
@@ -153,6 +157,10 @@ export default function FamilyTreePage({
   const [memorialModalOpen, setMemorialModalOpen] = useState(false);
   const [memorialItems, setMemorialItems] = useState<TreeMemorialItem[] | null>(null);
   const [loadingMemorials, setLoadingMemorials] = useState(false);
+  const [trashModalOpen, setTrashModalOpen] = useState(false);
+  const [deletedMembers, setDeletedMembers] = useState<DeletedTreeMember[]>([]);
+  const [loadingDeleted, setLoadingDeleted] = useState(false);
+  const [exportingChart, setExportingChart] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -746,6 +754,101 @@ export default function FamilyTreePage({
     URL.revokeObjectURL(url);
   }
 
+  function handleExportGedcom() {
+    exportTreeAsGedcom(members, activeTree?.treeName || 'family-tree');
+  }
+
+  async function handleExportSvg() {
+    setExportingChart(true);
+    setApiError(null);
+    try {
+      const ok = await exportTreeAsSvg(positions, members, activeTree?.treeName || 'family-tree');
+      if (!ok) setApiError('Could not render SVG export for the current tree view.');
+    } catch {
+      setApiError('Could not export SVG image.');
+    } finally {
+      setExportingChart(false);
+    }
+  }
+
+  async function handleExportPng() {
+    setExportingChart(true);
+    setApiError(null);
+    try {
+      const ok = await exportTreeAsPng(positions, members, activeTree?.treeName || 'family-tree');
+      if (!ok) setApiError('Could not render PNG export for the current tree view.');
+    } catch {
+      setApiError('Could not export PNG image.');
+    } finally {
+      setExportingChart(false);
+    }
+  }
+
+  function handlePrintTree() {
+    fitToScreen(positions);
+    requestAnimationFrame(() => {
+      setTimeout(() => window.print(), 80);
+    });
+  }
+
+  async function handleOpenTrashModal() {
+    if (!activeTreeId) return;
+    setModalError(null);
+    setTrashModalOpen(true);
+    setLoadingDeleted(true);
+    try {
+      const items = await fetchDeletedTreeMembers(activeTreeId, new AbortController().signal);
+      setDeletedMembers(items);
+    } catch (error) {
+      if (error instanceof AuthRequestError && error.status === 401) {
+        onSignedOut();
+        return;
+      }
+      setModalError(error instanceof Error ? error.message : 'Could not load deleted members.');
+    } finally {
+      setLoadingDeleted(false);
+    }
+  }
+
+  async function handleRestoreDeletedMember(memberId: string) {
+    if (!activeTreeId) return;
+    setModalError(null);
+    setSaving(true);
+    try {
+      await restoreTreeMember(activeTreeId, memberId);
+      setDeletedMembers((prev) => prev.filter((item) => item.id !== memberId));
+      setRestorePrompt((prev) => (prev && prev.memberId === memberId ? null : prev));
+      setReloadTick((prev) => prev + 1);
+    } catch (error) {
+      if (error instanceof AuthRequestError && error.status === 401) {
+        onSignedOut();
+        return;
+      }
+      setModalError(error instanceof Error ? error.message : 'Could not restore family member.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handlePermanentDeleteDeletedMember(member: DeletedTreeMember) {
+    if (!activeTreeId) return;
+    if (!window.confirm(`Permanently delete ${member.name} from the database? This cannot be undone.`)) return;
+    setModalError(null);
+    setSaving(true);
+    try {
+      await deleteTreeMember(activeTreeId, member.id, true);
+      setDeletedMembers((prev) => prev.filter((item) => item.id !== member.id));
+    } catch (error) {
+      if (error instanceof AuthRequestError && error.status === 401) {
+        onSignedOut();
+        return;
+      }
+      setModalError(error instanceof Error ? error.message : 'Could not permanently delete member.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function handleSwitchTreeBranch(personId: string) {
     setActiveRootId(findTopAncestor(members, personId));
     setSelectedId(personId);
@@ -1036,14 +1139,67 @@ export default function FamilyTreePage({
                 setImportModalOpen(true);
               }}
             >
-              ⬆ Import JSON
+              ⬆ Import JSON / GED
+            </button>
+          )}
+
+          {activeTreeId && (
+            <button className="ft-btn" type="button" onClick={handleOpenTrashModal}>
+              🗑 Deleted Members
             </button>
           )}
 
           {activeTreeId && (canEditTree || session.role !== 'Admin') && (
-            <button className="ft-btn" type="button" onClick={handleExportJson} disabled={members.length === 0}>
-              ⬇ Export JSON
-            </button>
+            <div className="ft-export-box">
+              <div className="ft-export-label">Exports</div>
+              <div className="ft-export-grid">
+                <button
+                  className="ft-btn"
+                  type="button"
+                  onClick={handleExportPng}
+                  disabled={members.length === 0 || exportingChart}
+                  title="Download full tree as high-res PNG"
+                >
+                  ⬇ PNG
+                </button>
+                <button
+                  className="ft-btn"
+                  type="button"
+                  onClick={handleExportSvg}
+                  disabled={members.length === 0 || exportingChart}
+                  title="Download full tree as vector SVG"
+                >
+                  ⬇ SVG
+                </button>
+                <button
+                  className="ft-btn"
+                  type="button"
+                  onClick={handleExportGedcom}
+                  disabled={members.length === 0}
+                  title="Download standard GEDCOM (.ged)"
+                >
+                  ⬇ GED
+                </button>
+                <button
+                  className="ft-btn"
+                  type="button"
+                  onClick={handleExportJson}
+                  disabled={members.length === 0}
+                  title="Download backup JSON"
+                >
+                  ⬇ JSON
+                </button>
+              </div>
+              <button
+                className="ft-btn"
+                type="button"
+                onClick={handlePrintTree}
+                disabled={members.length === 0}
+                style={{ width: '100%', justifyContent: 'center', marginTop: 6 }}
+              >
+                🖨 Print / Save PDF
+              </button>
+            </div>
           )}
 
           {activeTreeId && (
@@ -1156,7 +1312,7 @@ export default function FamilyTreePage({
                     setImportModalOpen(true);
                   }}
                 >
-                  ⬆ Import JSON
+                  ⬆ Import JSON / GED
                 </button>
               )}
             </div>
@@ -1270,6 +1426,18 @@ export default function FamilyTreePage({
           centerOnNode(id);
           setSelectedId(id);
         }}
+      />
+
+      <TrashMembersModal
+        open={trashModalOpen}
+        deletedMembers={deletedMembers}
+        loading={loadingDeleted}
+        saving={saving}
+        canPermanentDelete={Boolean(activeTree?.canEdit && session.role === 'Admin')}
+        errorMessage={modalError}
+        onClose={() => setTrashModalOpen(false)}
+        onRestore={handleRestoreDeletedMember}
+        onPermanentDelete={handlePermanentDeleteDeletedMember}
       />
     </div>
   );

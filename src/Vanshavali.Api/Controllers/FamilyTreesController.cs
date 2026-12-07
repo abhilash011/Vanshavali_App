@@ -255,6 +255,10 @@ public sealed class FamilyTreesController(
     public Task<IActionResult> Memorials(int treeId, CancellationToken cancellationToken) =>
         Execute(treeId, "GET_MEMORIALS_JSON", cancellationToken);
 
+    [HttpGet("{treeId:int:min(1)}/members/deleted")]
+    public Task<IActionResult> DeletedMembers(int treeId, CancellationToken cancellationToken) =>
+        Execute(treeId, "LIST_DELETED_JSON", cancellationToken);
+
     [HttpPost("{treeId:int:min(1)}/members")]
     [RequestSizeLimit(350_000)]
     public Task<IActionResult> Create(int treeId, MemberInput member, CancellationToken cancellationToken) =>
@@ -335,7 +339,7 @@ public sealed class FamilyTreesController(
             {
                 50003 or 50009 => Problem(statusCode: 404, title: "Family member not found."),
                 2601 or 2627 or 547 => Problem(statusCode: 409, title: "The change conflicts with an existing database record."),
-                >= 50001 and <= 50014 => Invalid("The database rejected the member operation. Check the supplied values."),
+                >= 50001 and <= 50015 => Invalid("The database rejected the member operation. Check the supplied values."),
                 _ => Problem(statusCode: 500, title: "The member operation could not be completed.")
             };
         }

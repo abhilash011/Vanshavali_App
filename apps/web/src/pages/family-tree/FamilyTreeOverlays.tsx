@@ -7,6 +7,7 @@ import {
   buildWhatsAppInviteUrl,
 } from './familyTreeApi';
 import type {
+  DeletedTreeMember,
   MemberApprovalInfo,
   MemberInvitationInfo,
   MemberLocationInfo,
@@ -15,6 +16,7 @@ import type {
   TreeMemorialItem,
   TreeMutationInput,
 } from './familyTreeApi';
+import { parseGedcomToImportMembers } from './treeExport';
 import {
   avatarDataUri,
   calcAgeYears,
@@ -2098,16 +2100,28 @@ export function ImportMembersModal({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const raw = jsonText.trim();
+    if (/^0\s+(HEAD|@)/m.test(raw)) {
+      const parsedGed = parseGedcomToImportMembers(raw);
+      if (parsedGed.length < 1 || parsedGed.length > 1000) {
+        setValidationError('GEDCOM file must contain between 1 and 1,000 individuals.');
+        return;
+      }
+      setValidationError(null);
+      onImport(parsedGed);
+      return;
+    }
+
     try {
-      const parsed: unknown = JSON.parse(jsonText);
+      const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 1000) {
-        setValidationError('Provide a JSON array with between 1 and 1,000 member objects.');
+        setValidationError('Provide a JSON array or GEDCOM file with between 1 and 1,000 members.');
         return;
       }
       setValidationError(null);
       onImport(parsed);
     } catch {
-      setValidationError('Invalid JSON format. Paste a JSON array exported from Family Tree Explorer.');
+      setValidationError('Invalid format. Choose a .json or .ged (GEDCOM) file exported from Family Tree Explorer or standard genealogy tools.');
     }
   }
 
@@ -2115,7 +2129,7 @@ export function ImportMembersModal({
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-import-modal-title">
       <div className="ft-modal">
         <div className="ft-modal-header">
-          <span id="ft-import-modal-title">⬆ Import Family Members (JSON)</span>
+          <span id="ft-import-modal-title">⬆ Import Family Members (JSON / GEDCOM)</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
             &times;
           </button>
@@ -2129,15 +2143,15 @@ export function ImportMembersModal({
             )}
             <div className="ft-form-grid">
               <div className="ft-form-field full">
-                <label htmlFor="ft-import-file">Choose a .json file</label>
-                <input id="ft-import-file" type="file" accept="application/json,.json" onChange={handleFileChange} />
+                <label htmlFor="ft-import-file">Choose a .json or .ged (GEDCOM) file</label>
+                <input id="ft-import-file" type="file" accept="application/json,.json,.ged,text/plain" onChange={handleFileChange} />
               </div>
               <div className="ft-form-field full">
-                <label htmlFor="ft-import-json">Or paste JSON array (1–1,000 members)</label>
+                <label htmlFor="ft-import-json">Or paste JSON array or GEDCOM text (1–1,000 members)</label>
                 <textarea
                   id="ft-import-json"
                   rows={8}
-                  placeholder='[{"id":"1","name":"Asha Rao","gender":"female","status":"Living","pids":["2"]}]'
+                  placeholder='[{"id":"1","name":"Asha Rao","gender":"female","status":"Living","pids":["2"]}] or GEDCOM 5.5.1 (0 HEAD ...)'
                   value={jsonText}
                   onChange={(e) => setJsonText(e.target.value)}
                 />
@@ -2359,6 +2373,106 @@ export function MemorialGalleryModal({
         </div>
         <div className="ft-modal-footer">
           <button className="ft-btn ft-btn-gold" type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type TrashMembersModalProps = {
+  open: boolean;
+  deletedMembers: readonly DeletedTreeMember[];
+  loading?: boolean;
+  saving?: boolean;
+  canPermanentDelete?: boolean;
+  errorMessage?: string | null;
+  onClose: () => void;
+  onRestore: (memberId: string) => void;
+  onPermanentDelete?: (member: DeletedTreeMember) => void;
+};
+
+export function TrashMembersModal({
+  open,
+  deletedMembers,
+  loading = false,
+  saving = false,
+  canPermanentDelete = false,
+  errorMessage = null,
+  onClose,
+  onRestore,
+  onPermanentDelete,
+}: TrashMembersModalProps) {
+  if (!open) return null;
+
+  return (
+    <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-trash-modal-title">
+      <div className="ft-modal">
+        <div className="ft-modal-header">
+          <span id="ft-trash-modal-title">🗑 Deleted Family Members ({deletedMembers.length})</span>
+          <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
+            &times;
+          </button>
+        </div>
+        <div className="ft-modal-body">
+          {errorMessage && (
+            <p className="ft-form-error" role="alert">
+              {errorMessage}
+            </p>
+          )}
+          <div className="ft-trash-list">
+            {loading && deletedMembers.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>Loading deleted members…</div>
+            ) : deletedMembers.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>
+                No deleted members available to restore in this tree.
+              </div>
+            ) : (
+              deletedMembers.map((m) => (
+                <div key={m.id} className="ft-trash-row">
+                  <div className="ft-trash-row-info">
+                    <div className="ft-trash-row-name">
+                      {m.status === 'Deceased' ? `✦ Late ${m.name}` : m.name}
+                    </div>
+                    <div className="ft-trash-row-meta">
+                      {[
+                        m.dob ? `Born: ${formatDate(m.dob)}` : '',
+                        m.city || '',
+                        m.occupation || '',
+                        m.deletedAtUtc ? `Removed: ${m.deletedAtUtc.slice(0, 10)}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'No additional details'}
+                    </div>
+                  </div>
+                  <div className="ft-trash-row-actions">
+                    <button
+                      type="button"
+                      className="ft-btn ft-btn-gold"
+                      disabled={saving}
+                      onClick={() => onRestore(m.id)}
+                    >
+                      ↺ Restore
+                    </button>
+                    {canPermanentDelete && onPermanentDelete && (
+                      <button
+                        type="button"
+                        className="ft-btn ft-btn-danger"
+                        disabled={saving}
+                        onClick={() => onPermanentDelete(m)}
+                      >
+                        Delete Forever
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="ft-modal-footer">
+          <button className="ft-btn" type="button" onClick={onClose}>
             Close
           </button>
         </div>

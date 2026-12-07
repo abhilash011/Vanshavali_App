@@ -25,6 +25,18 @@ export type TreeMemorialItem = {
   img: string;
 };
 
+export type DeletedTreeMember = {
+  id: string;
+  name: string;
+  gender: Gender;
+  status: LifeStatus;
+  dob: string;
+  dod: string;
+  city: string;
+  occupation: string;
+  deletedAtUtc: string;
+};
+
 export type TreeMutationInput = {
   treeName: string;
   description?: string | null;
@@ -320,6 +332,38 @@ export async function fetchTreeMemorials(treeId: number, signal: AbortSignal): P
       };
     })
     .filter((item): item is TreeMemorialItem => item !== null);
+}
+
+export async function fetchDeletedTreeMembers(treeId: number, signal: AbortSignal): Promise<DeletedTreeMember[]> {
+  const response = await fetch(`/api/v1/family-trees/${treeId}/members/deleted`, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  });
+  if (response.status === 401) throw new AuthRequestError(401);
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  const data = extractData(await response.json());
+  if (!Array.isArray(data)) return [];
+  return data
+    .map((item): DeletedTreeMember | null => {
+      if (typeof item !== 'object' || item === null) return null;
+      const r = item as Record<string, unknown>;
+      const id = asString(r.id).trim();
+      const name = asString(r.name).trim();
+      if (!id || !name) return null;
+      return {
+        id,
+        name,
+        gender: asGender(r.gender),
+        status: asStatus(r.status, ''),
+        dob: asString(r.dob).slice(0, 10),
+        dod: asString(r.dod).slice(0, 10),
+        city: asString(r.city),
+        occupation: asString(r.occupation),
+        deletedAtUtc: asString(r.deletedAtUtc),
+      };
+    })
+    .filter((item): item is DeletedTreeMember => item !== null);
 }
 
 export async function createTreeMember(treeId: number, member: Omit<FamilyMember, 'id'>): Promise<FamilyMember> {

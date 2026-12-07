@@ -758,6 +758,43 @@ BEGIN
             RETURN;
         END;
 
+        /* 9. LIST SOFT-DELETED MEMBERS AS JSON */
+        IF @ActionUpper = N'LIST_DELETED_JSON'
+        BEGIN
+            IF @TreeId IS NULL
+                THROW 50015, N'@TreeId is required for LIST_DELETED_JSON.', 1;
+
+            SET @ResultJson = ISNULL((
+                SELECT
+                    CAST(m.MemberId AS VARCHAR(20))                         AS id,
+                    m.FullName                                              AS name,
+                    m.Gender                                                AS gender,
+                    m.LifeStatus                                            AS status,
+                    ISNULL(CONVERT(VARCHAR(10), m.DateOfBirth, 23), '')     AS dob,
+                    ISNULL(CONVERT(VARCHAR(10), mem.DateOfPassing, 23), '') AS dod,
+                    ISNULL(m.City, '')                                      AS city,
+                    ISNULL(m.Occupation, '')                                AS occupation,
+                    m.CreatedByUserId                                       AS createdByUserId,
+                    CONVERT(VARCHAR(19), m.UpdatedAtUtc, 126) + 'Z'         AS deletedAtUtc
+                FROM dbo.FamilyMembers m
+                LEFT JOIN dbo.MemberMemorials mem ON mem.MemberId = m.MemberId
+                WHERE m.TreeId = @TreeId
+                  AND m.IsDeleted = 1
+                  AND (@UserId IS NULL OR m.CreatedByUserId = @UserId OR EXISTS (
+                      SELECT 1 FROM dbo.Users u WHERE u.UserId = @UserId AND u.LinkedMemberId = m.MemberId
+                  ))
+                ORDER BY m.UpdatedAtUtc DESC, m.MemberId DESC
+                FOR JSON PATH, INCLUDE_NULL_VALUES
+            ), N'[]');
+
+            SELECT
+                CAST(1 AS BIT)            AS success,
+                N'Deleted members loaded' AS message,
+                JSON_QUERY(@ResultJson)   AS data
+            FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;
+            RETURN;
+        END;
+
         THROW 50099, N'Unsupported @Action supplied to usp_FamilyMember_CRUD.', 1;
 
     END TRY

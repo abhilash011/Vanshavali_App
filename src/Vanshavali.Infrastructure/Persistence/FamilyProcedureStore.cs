@@ -107,9 +107,10 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
                 return new(null, 400, "Parents and partners must be active members of the same family tree.");
         }
 
+        var scopedUserId = action == "LIST_DELETED_JSON" && access.CanEdit ? (int?)null : userId;
         var result = await ExecuteJsonAsync(connection, transaction, MembersProcedure, action, cancellationToken,
             Number("@TreeId", treeId), Number("@MemberId", memberId), Text("@SearchQuery", 150, search),
-            Text("@JsonPayload", -1, payload), Number("@UserId", userId), Flag("@HardDelete", hardDelete));
+            Text("@JsonPayload", -1, payload), Number("@UserId", scopedUserId), Flag("@HardDelete", hardDelete));
 
         // A caught procedure error can already have rolled back the enclosing transaction.
         if (transaction is not null && result is not null && !Failed(result))
