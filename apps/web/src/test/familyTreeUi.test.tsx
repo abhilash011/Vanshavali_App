@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSession } from '../auth/webSession';
 import { LanguageProvider } from '../i18n/translations';
 import FamilyTreePage from '../pages/FamilyTreePage';
+import LandingPage from '../pages/LandingPage';
 import { FamilyMapModal } from '../pages/family-tree/FamilyMapModal';
 import { ImportMembersModal, MemberFormModal, TrashMembersModal } from '../pages/family-tree/FamilyTreeOverlays';
 import { MilestonesCalendarModal } from '../pages/family-tree/MilestonesCalendarModal';
@@ -375,5 +376,39 @@ describe('ImportMembersModal, TrashMembersModal, FamilyMapModal, MilestonesCalen
     });
     expect(screen.getByText('✦ Late Rajesh Rao Remembrance')).toBeInTheDocument();
     expect(screen.queryByText("Neha Rao's Birthday")).not.toBeInTheDocument();
+  });
+});
+
+describe('LandingPage footer mobile APK and iOS download links', () => {
+  it('displays the Vanshavali Mobile App logo, version pill, Android APK link, and iOS link', async () => {
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/mobile/version')) {
+        return jsonResponse({
+          latestVersion: '1.2.0',
+          androidDownloadUrl: '/mobile-updates/vanshavali-android.apk',
+          iosInstallUrl: '/mobile-updates/vanshavali-ios.html',
+        });
+      }
+      if (url.startsWith('/api/v1/site-stats')) {
+        return jsonResponse({ totalUsers: 10, totalTrees: 3, totalMembers: 45 });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(<LandingPage onNavigate={vi.fn()} />);
+
+    expect(screen.getByAltText('Vanshavali Mobile App')).toBeInTheDocument();
+    const androidLink = screen.getByRole('link', { name: 'Download Vanshavali Android APK' });
+    const iosLink = screen.getByRole('link', { name: 'Download Vanshavali iOS App' });
+
+    expect(androidLink).toHaveAttribute('href', '/mobile-updates/vanshavali-android.apk');
+    expect(androidLink).toHaveAttribute('download', 'vanshavali-android.apk');
+    expect(iosLink).toHaveAttribute('href', '/mobile-updates/vanshavali-ios.html');
+
+    await waitFor(() => {
+      expect(screen.getByText('v1.2.0')).toBeInTheDocument();
+    });
   });
 });

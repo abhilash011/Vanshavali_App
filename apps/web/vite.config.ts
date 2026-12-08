@@ -11,6 +11,11 @@ export default defineConfig({
         secure: false,
         changeOrigin: true,
       },
+      '/mobile-updates': {
+        target: 'https://localhost:7061',
+        secure: false,
+        changeOrigin: true,
+      },
     },
   },
 });

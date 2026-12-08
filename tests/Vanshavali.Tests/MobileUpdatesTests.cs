@@ -104,4 +104,12 @@ public sealed class MobileUpdatesTests(WebApplicationFactory<Program> factory)
         var upToDateBody = await upToDateRes.Content.ReadAsStringAsync();
         Assert.Contains("noUpdateAvailable", upToDateBody);
     }
+
+    [Fact]
+    public async Task AndroidApkRoute_RedirectsToMobileInstallPageWhenBinaryNotUploadedYet()
+    {
+        var res = await _client.GetAsync("/mobile-updates/vanshavali-android.apk");
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+        Assert.Contains("/mobile-updates/vanshavali-ios.html", res.Headers.Location?.ToString());
+    }
 }

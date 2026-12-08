@@ -162,6 +162,17 @@ public sealed partial class MobileUpdatesController(IWebHostEnvironment environm
         });
     }
 
+    [HttpGet("/mobile-updates/vanshavali-android.apk")]
+    public IActionResult DownloadAndroidApkFallback()
+    {
+        var apkPath = Path.Combine(MobileUpdatesRoot, "vanshavali-android.apk");
+        if (System.IO.File.Exists(apkPath))
+        {
+            return PhysicalFile(apkPath, "application/vnd.android.package-archive", "vanshavali-android.apk");
+        }
+        return Redirect("/mobile-updates/vanshavali-ios.html?platform=android");
+    }
+
     private ContentResult MultipartDirective(object directive) =>
         MultipartPart("directive", JsonSerializer.Serialize(directive, JsonOptions));
 

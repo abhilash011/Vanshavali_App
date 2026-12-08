@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArtworkMasks, art, commitments, logo, staticLogo } from '../components/ArtworkMasks';
 import type { AppRoute } from '../components/AuthLayout';
+import { FooterSiteStats } from '../components/FooterSiteStats';
 import { Icon } from '../components/Icons';
 import type { IconName } from '../components/Icons';
 
@@ -177,6 +178,11 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || 'top');
   const [scrolled, setScrolled] = useState(false);
+  const [mobileRelease, setMobileRelease] = useState({
+    latestVersion: '1.1.0',
+    androidDownloadUrl: '/mobile-updates/vanshavali-android.apk',
+    iosInstallUrl: '/mobile-updates/vanshavali-ios.html',
+  });
   const menu = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -191,6 +197,26 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
       window.removeEventListener('hashchange', updateSection);
       window.removeEventListener('scroll', updateHeader);
     };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/v1/mobile/version?platform=android', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { latestVersion?: unknown; androidDownloadUrl?: unknown; iosInstallUrl?: unknown } | null) => {
+        if (!data || controller.signal.aborted) return;
+        setMobileRelease((prev) => ({
+          latestVersion: typeof data.latestVersion === 'string' && data.latestVersion ? data.latestVersion : prev.latestVersion,
+          androidDownloadUrl:
+            typeof data.androidDownloadUrl === 'string' && data.androidDownloadUrl
+              ? data.androidDownloadUrl
+              : prev.androidDownloadUrl,
+          iosInstallUrl:
+            typeof data.iosInstallUrl === 'string' && data.iosInstallUrl ? data.iosInstallUrl : prev.iosInstallUrl,
+        }));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -347,6 +373,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
       </main>
 
       <footer className="site-footer">
+        <img className="footer-landscape" src={art('landscape')} alt="" loading="lazy" decoding="async" />
         <div className="footer-inner">
           <div className="footer-content">
             <div className="footer-brand">
@@ -362,9 +389,48 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
               <a href="#privacy">Privacy commitments</a>
               <a href="#match-safety">How Match connections work</a>
             </nav>
+            <nav className="footer-links footer-apps" aria-label="Download Vanshavali mobile apps">
+              <div className="footer-apps-head">
+                <img src={staticLogo} width="26" height="26" alt="Vanshavali Mobile App" />
+                <h2>Mobile App</h2>
+                <span className="footer-app-version">v{mobileRelease.latestVersion}</span>
+              </div>
+              <div className="footer-app-badges">
+                <a
+                  className="footer-app-badge"
+                  href={mobileRelease.androidDownloadUrl}
+                  download="vanshavali-android.apk"
+                  aria-label="Download Vanshavali Android APK"
+                >
+                  <svg className="footer-app-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17.6 9.48l1.84-3.18a.48.48 0 0 0-.17-.65.48.48 0 0 0-.65.17l-1.86 3.22a11.35 11.35 0 0 0-9.52 0L5.38 5.82a.48.48 0 0 0-.65-.17.48.48 0 0 0-.17.65L6.4 9.48A10.22 10.22 0 0 0 1 18h22a10.22 10.22 0 0 0-5.4-8.52zM7 15a1.15 1.15 0 1 1 0-2.3A1.15 1.15 0 0 1 7 15zm10 0a1.15 1.15 0 1 1 0-2.3A1.15 1.15 0 0 1 17 15z" />
+                  </svg>
+                  <span className="footer-app-copy">
+                    <small>Download APK</small>
+                    <strong>Android</strong>
+                  </span>
+                </a>
+                <a
+                  className="footer-app-badge"
+                  href={mobileRelease.iosInstallUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Download Vanshavali iOS App"
+                >
+                  <svg className="footer-app-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M16.36 13.06c-.02-2.26 1.84-3.35 1.92-3.4-1.05-1.53-2.68-1.74-3.25-1.76-1.37-.14-2.7.82-3.4.82-.71 0-1.78-.8-2.94-.78-1.49.02-2.88.88-3.65 2.22-1.58 2.74-.4 6.78 1.11 8.99.76 1.09 1.64 2.31 2.8 2.27 1.14-.05 1.57-.73 2.94-.73 1.36 0 1.76.73 2.95.7 1.22-.02 1.99-1.09 2.72-2.18.88-1.26 1.23-2.5 1.25-2.57-.03-.01-2.39-.92-2.41-3.58zM14.14 6.46c.61-.75 1.03-1.78.91-2.82-.88.04-1.99.59-2.62 1.33-.56.65-1.06 1.71-.93 2.71.99.08 2.01-.49 2.64-1.22z" />
+                  </svg>
+                  <span className="footer-app-copy">
+                    <small>Download App</small>
+                    <strong>iOS (iPhone &amp; iPad)</strong>
+                  </span>
+                </a>
+              </div>
+            </nav>
           </div>
           <div className="footer-bottom">
             <small>© {new Date().getFullYear()} Vanshavali</small>
+            <FooterSiteStats />
             <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
           </div>
         </div>
