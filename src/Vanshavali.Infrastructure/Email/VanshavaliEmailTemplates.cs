@@ -245,7 +245,7 @@ internal static class VanshavaliEmailTemplates
         if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) &&
             (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
             !uri.IsLoopback &&
-            !uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase))
+            string.Equals(uri.Host, "vanshavali.runasp.net", StringComparison.OrdinalIgnoreCase))
         {
             return $"https://{uri.Authority}{PublicLogoPath}";
         }

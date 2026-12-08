@@ -121,7 +121,7 @@ public sealed class ValidationAndEmailTests
     [Theory]
     [InlineData("https://vanshavali.runasp.net", "https://vanshavali.runasp.net/landing-art/logo-still.png")]
     [InlineData("http://vanshavali.runasp.net", "https://vanshavali.runasp.net/landing-art/logo-still.png")]
-    [InlineData("https://vanshavali-web-three.vercel.app", "https://vanshavali.runasp.net/landing-art/logo-still.png")]
+    [InlineData("https://preview.example.com", "https://vanshavali.runasp.net/landing-art/logo-still.png")]
     [InlineData("http://localhost:5173", "https://vanshavali.runasp.net/landing-art/logo-still.png")]
     [InlineData(null, "https://vanshavali.runasp.net/landing-art/logo-still.png")]
     public void EmailTemplates_ResolveLogoSrcAlwaysUsesPublicHttpsPng(string? origin, string expected)

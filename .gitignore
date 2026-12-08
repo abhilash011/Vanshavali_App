@@ -26,7 +26,6 @@ appsettings.Production.json
 
 # Compiled frontend assets copied during API publish
 /src/Vanshavali.Api/wwwroot/
-.vercel
 
 # IDE / OS
 .vs/
@@ -37,6 +36,7 @@ Thumbs.db
 Desktop.ini
 
 # Generated / private content
+/src/Vanshavali.Api/App_Data/
 /apps/web/local-landing-previews/
 uploads/
 media/

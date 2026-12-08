@@ -5,6 +5,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Vanshavali.Api.Auth;
 using Vanshavali.Infrastructure.Persistence;
 
@@ -64,6 +65,7 @@ public sealed class ProfileController(
     }
 
     [HttpPut("password")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
     {
         if (request.NewPassword != request.ConfirmPassword)
@@ -81,9 +83,9 @@ public sealed class ProfileController(
             return Problem(statusCode: 400, title: "Current password is incorrect.");
 
         var nextHash = passwords.HashPassword(creds.Username, request.NewPassword);
-        var updated = await profiles.UpdatePasswordHashAsync(UserId, nextHash, cancellationToken);
+        var updated = await profiles.UpdatePasswordHashAsync(UserId, creds.PasswordHash, nextHash, cancellationToken);
         if (!updated)
-            return Problem(statusCode: 500, title: "Could not update your password.");
+            return Problem(statusCode: 409, title: "Your account credentials changed. Try again with your current password.");
 
         return Ok(new { updated = true, message = "Your password has been updated." });
     }

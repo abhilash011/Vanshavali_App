@@ -659,7 +659,7 @@ export function MemberDetailsDrawer({
             )}
           </div>
 
-          <div className="ft-detail-item full">
+          {treeId && <div className="ft-detail-item full">
             <div className="ft-attachments-header">
               <div className="ft-detail-label">{t('attachmentsTitle')} ({attachments.length})</div>
               {canEdit && treeId && (
@@ -815,7 +815,7 @@ export function MemberDetailsDrawer({
                 })}
               </div>
             )}
-          </div>
+          </div>}
 
           <div className="ft-detail-item full">
             <div className="ft-detail-label">Notes / Biography</div>

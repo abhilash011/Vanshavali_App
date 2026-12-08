@@ -95,9 +95,11 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
         int userId, int treeId, CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenAsync(cancellationToken);
-        var access = await GetTreeAccessAsync(connection, treeId, userId, cancellationToken);
+        var access = await GetTreeAccessAsync(connection, treeId, userId, cancellationToken, includeGlobalAdmins: true);
         if (access is null)
             return new(null, 404, "Family tree not found.");
+        if (!access.HasMemberScope)
+            return new(new TreeMetadataDto([], [], [], [], []));
 
         const string sql = """
             SELECT i.MemberId, i.ReferNo, i.ProfileScope, i.Email, i.Status, i.CreatedAtUtc, i.ValidatedAtUtc
@@ -558,7 +560,7 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
         int userId, int treeId, int memberId, CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenAsync(cancellationToken);
-        var access = await GetTreeAccessAsync(connection, treeId, userId, cancellationToken);
+        var access = await GetTreeAccessAsync(connection, treeId, userId, cancellationToken, includeGlobalAdmins: true);
         if (access is null)
             return new(null, 404, "Family tree not found.");
 
@@ -750,18 +752,25 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
         };
 
     private static async Task<TreeAccess?> GetTreeAccessAsync(
-        SqlConnection connection, int treeId, int userId, CancellationToken cancellationToken, SqlTransaction? transaction = null)
+        SqlConnection connection, int treeId, int userId, CancellationToken cancellationToken,
+        SqlTransaction? transaction = null, bool includeGlobalAdmins = false)
     {
         const string sql = """
-            SELECT CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role
+            SELECT CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role,
+                CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId OR m.TreeId = t.TreeId THEN 1 ELSE 0 END)
             FROM dbo.FamilyTrees t
             JOIN dbo.Users u ON u.UserId = @UserId AND u.IsActive = 1
             LEFT JOIN dbo.FamilyMembers m ON m.MemberId = u.LinkedMemberId AND m.IsDeleted = 0
-            WHERE t.TreeId = @TreeId AND (t.OwnerUserId = u.UserId OR m.TreeId = t.TreeId);
+            WHERE t.TreeId = @TreeId AND (
+                t.OwnerUserId = u.UserId OR m.TreeId = t.TreeId OR (@IncludeGlobalAdmins = 1 AND u.Role = N'Admin')
+            );
             """;
-        await using var command = Query(connection, transaction, sql, Number("@TreeId", treeId), Number("@UserId", userId));
+        await using var command = Query(connection, transaction, sql,
+            Number("@TreeId", treeId), Number("@UserId", userId), Flag("@IncludeGlobalAdmins", includeGlobalAdmins));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? new(reader.GetBoolean(0), reader.GetString(1)) : null;
+        return await reader.ReadAsync(cancellationToken)
+            ? new(reader.GetBoolean(0), reader.GetString(1), reader.GetBoolean(2))
+            : null;
     }
 
     public async Task<StoreResult<IReadOnlyList<MemberApprovalDto>>> UpsertMemberApprovalAsync(
@@ -897,5 +906,5 @@ public sealed class MemberProfileExtrasStore(StoredProcedureDatabase database)
             : (403, "You can only update details for your own profile or family members that you added.");
     }
 
-    private sealed record TreeAccess(bool Owner, string Role);
+    private sealed record TreeAccess(bool Owner, string Role, bool HasMemberScope);
 }

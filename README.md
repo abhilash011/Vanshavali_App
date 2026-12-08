@@ -2,7 +2,9 @@
 
 Vanshavali is a private-by-default family heritage platform for building family trees, preserving memories, connecting communities, and—only for verified adults who opt in—safe matchmaking.
 
-This repository is an intentional modular monorepo. The web experience uses React and TypeScript. The backend uses ASP.NET Core Web API, EF Core Code First, and SQL Server.
+This repository is an intentional modular monorepo. The web experience uses React and TypeScript, the mobile app uses Expo / React Native, and the backend uses ASP.NET Core Web API with SQL Server.
+
+**Live Production URL:** [Vanshavali · Every branch has a story](https://vanshavali.runasp.net/) (serves Web UI, REST API, Android &amp; iOS OTA updates, and mobile app downloads).
 
 ## Product principles
 
@@ -18,7 +20,7 @@ This repository is an intentional modular monorepo. The web experience uses Reac
 Vanshavali/
 ├── apps/
 │   ├── web/                         # React web application
-│   └── mobile/                      # Reserved for a future mobile client
+│   └── mobile/                      # Expo / React Native app (Android & iOS) with server OTA updates
 ├── src/
 │   ├── Vanshavali.Api/              # ASP.NET Core API host
 │   ├── Vanshavali.Application/      # Use cases, DTOs, validation, interfaces

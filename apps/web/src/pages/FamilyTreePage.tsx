@@ -190,14 +190,13 @@ export default function FamilyTreePage({
   );
 
   const canEditTree = activeTree?.canEdit === true;
-  const canAddMembers = Boolean(activeTree);
+  const canContribute = activeTree !== null && (activeTree.canContribute ?? (canEditTree || session?.role !== 'Admin'));
   const myLinkedMemberId = session?.linkedMemberId ? String(session.linkedMemberId) : null;
   const createdMemberIdSet = useMemo(() => new Set(createdMemberIds), [createdMemberIds]);
   const canEditMember = useCallback(
     (memberId: string | null | undefined) =>
-      canEditTree ||
-      (Boolean(memberId) && (memberId === myLinkedMemberId || createdMemberIdSet.has(memberId!))),
-    [canEditTree, myLinkedMemberId, createdMemberIdSet],
+      canEditTree || Boolean(canContribute && memberId && (memberId === myLinkedMemberId || createdMemberIdSet.has(memberId))),
+    [canContribute, canEditTree, myLinkedMemberId, createdMemberIdSet],
   );
 
   const effectiveRootId = useMemo(() => {
@@ -1157,7 +1156,7 @@ export default function FamilyTreePage({
             </div>
           )}
 
-          {activeTreeId && canAddMembers && (
+          {activeTreeId && canContribute && (
             <button
               className="ft-btn ft-btn-primary"
               type="button"
@@ -1224,7 +1223,7 @@ export default function FamilyTreePage({
             </button>
           )}
 
-          {activeTreeId && (
+          {activeTreeId && canContribute && (
             <button
               className="ft-btn"
               type="button"
@@ -1237,7 +1236,7 @@ export default function FamilyTreePage({
             </button>
           )}
 
-          {activeTreeId && (
+          {activeTreeId && canContribute && (
             <button
               className="ft-btn"
               type="button"
@@ -1263,7 +1262,7 @@ export default function FamilyTreePage({
             </button>
           )}
 
-          {activeTreeId && (canEditTree || session.role !== 'Admin') && (
+          {activeTreeId && canContribute && (
             <div className="ft-export-box">
               <div className="ft-export-label">{t('exports')}</div>
               <div className="ft-export-grid">
@@ -1330,7 +1329,9 @@ export default function FamilyTreePage({
             {t('showingLineage')}{' '}
             <strong>{rootPerson ? `${rootPerson.name}'s Tree` : activeTree.treeName}</strong>
           </span>
-          {!canEditTree && <span className="ft-tree-access">Member · Edit own / added · Validate others</span>}
+          {!canEditTree && (
+            <span className="ft-tree-access">{canContribute ? 'Member · Edit own / added · Validate others' : 'Read only'}</span>
+          )}
           {showReturnMain && (
             <button type="button" onClick={handleReturnMainTree}>
               {t('returnMainTree')}
@@ -1405,8 +1406,8 @@ export default function FamilyTreePage({
         <main className="ft-viewport ft-empty-state">
           <div className="ft-fallback-card">
             <h2>{activeTree?.treeName} has no members yet</h2>
-            <p>{canEditTree ? 'Add the first family member or import an existing tree from JSON.' : 'Add a new family member to get started.'}</p>
-            <div className="ft-fallback-actions">
+            <p>{canEditTree ? 'Add the first family member or import an existing tree from JSON.' : canContribute ? 'Add a new family member to get started.' : 'Members will appear here when a contributor adds them.'}</p>
+            {canContribute && <div className="ft-fallback-actions">
               <button
                 className="ft-btn ft-btn-primary"
                 type="button"
@@ -1429,7 +1430,7 @@ export default function FamilyTreePage({
                   ⬆ Import JSON / GED
                 </button>
               )}
-            </div>
+            </div>}
           </div>
         </main>
       ) : (
@@ -1448,7 +1449,7 @@ export default function FamilyTreePage({
       )}
 
       <MemberDetailsDrawer
-        treeId={activeTreeId}
+        treeId={canContribute ? activeTreeId : null}
         member={selectedMember}
         members={members}
         positions={positions}
@@ -1460,7 +1461,7 @@ export default function FamilyTreePage({
         currentUserId={session.userId}
         isDefaultRoot={Boolean(selectedMember && activeTree?.defaultRootMemberId === Number.parseInt(selectedMember.id, 10))}
         canEdit={canEditMember(selectedMember?.id)}
-        canApproveOther={Boolean(selectedMember && selectedMember.id !== myLinkedMemberId)}
+        canApproveOther={Boolean(canContribute && selectedMember && selectedMember.id !== myLinkedMemberId)}
         canSetDefaultRoot={canEditTree}
         isAdmin={session.role === 'Admin'}
         saving={saving}

@@ -203,15 +203,19 @@ public sealed class UserProfileStore(StoredProcedureDatabase database)
             reader.GetBoolean(3));
     }
 
-    public async Task<bool> UpdatePasswordHashAsync(int userId, string passwordHash, CancellationToken cancellationToken)
+    public async Task<bool> UpdatePasswordHashAsync(
+        int userId, string expectedPasswordHash, string passwordHash, CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenAsync(cancellationToken);
         await using var command = Query(connection, null, """
             UPDATE dbo.Users
             SET PasswordHash = @PasswordHash, UpdatedAtUtc = SYSUTCDATETIME()
-            WHERE UserId = @UserId AND IsActive = 1;
+            WHERE UserId = @UserId AND IsActive = 1
+              AND (LockoutEndUtc IS NULL OR LockoutEndUtc <= SYSUTCDATETIME())
+              AND CONVERT(varbinary(510), PasswordHash) = CONVERT(varbinary(510), @ExpectedPasswordHash);
             """,
             Number("@UserId", userId),
+            Text("@ExpectedPasswordHash", 255, expectedPasswordHash),
             Text("@PasswordHash", 255, passwordHash));
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }

@@ -288,6 +288,7 @@ function normalizeTreeSummary(raw: unknown): DashboardTree {
     memberCount: Number(r.memberCount ?? 0),
     memorialCount: Number(r.memorialCount ?? 0),
     canEdit: r.canEdit === true,
+    canContribute: typeof r.canContribute === 'boolean' ? r.canContribute : undefined,
   };
 }
 

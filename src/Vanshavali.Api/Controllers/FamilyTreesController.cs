@@ -214,7 +214,6 @@ public sealed class FamilyTreesController(
     }
 
     [HttpGet("{treeId:int:min(1)}/members/{memberId:int:min(1)}/photo")]
-    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> GetMemberPhoto(int treeId, int memberId, CancellationToken cancellationToken)
     {
         var result = await extrasStore.ReadMemberPhotoAsync(ActorId, treeId, memberId, cancellationToken);
@@ -463,10 +462,12 @@ public sealed class FamilyTreesController(
                 _ => Problem(statusCode: 500, title: "The family tree operation could not be completed.")
             };
         }
-        if (response.CanEdit is { } canEdit && result.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+        if (response.CanEdit is { } canEdit && response.CanContribute is { } canContribute &&
+            result.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
         {
             var body = JsonNode.Parse(result.GetRawText())!.AsObject();
             body["data"]!["canEdit"] = canEdit;
+            body["data"]!["canContribute"] = canContribute;
             if (action == "CREATE_TREE_JSON" && data.TryGetProperty("treeId", out var createdTreeId) &&
                 createdTreeId.TryGetInt32(out var newTreeId))
                 return CreatedAtAction(nameof(Tree), new { treeId = newTreeId }, body);

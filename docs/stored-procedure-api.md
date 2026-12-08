@@ -44,7 +44,7 @@ sqlcmd -S localhost -d Vanshavali_DB -E -C -b -i .\database\create-user-profiles
 | --- | --- |
 | `GET /api/v1/profile` | Read the signed-in account’s member ID, sign-in details, and profile fields |
 | `PUT /api/v1/profile` | Save `fullName`, `nickname`, `city`, and `bio` for the signed-in account |
-| `PUT /api/v1/profile/password` | Verify `currentPassword` and save `newPassword` for the signed-in account. Success returns `204` and revokes all sessions for that account. |
+| `PUT /api/v1/profile/password` | Verify `currentPassword` and save `newPassword` for the signed-in account. Send matching `confirmPassword`. Success returns `200` and keeps the signed-in session active. |
 | `GET /api/v1/profile/photo` | Read the signed-in account’s photo |
 | `PUT /api/v1/profile/photo` | Upload a JPEG, PNG, or WebP as multipart field `photo`, up to 2 MiB |
 | `DELETE /api/v1/profile/photo` | Remove the signed-in account’s photo |
@@ -54,7 +54,7 @@ The Profile page is at `/profile`. The member card displays `VAN-` followed by t
 
 ## Family trees and members
 
-All routes below require a bearer or web session. Both Admins and Members can create a private tree, with the signed-in account as owner. Tree owners and users linked to an active member of a tree can see that tree. Admins can browse any tree. Editing requires the tree owner or a linked Editor or Admin. Invitation codes and saved location metadata require the existing owner or linked account access. Permanent removal requires both tree ownership and the Admin role.
+All routes below require a bearer or web session. Both Admins and Members can create a private tree, with the signed-in account as owner. Tree owners and users linked to an active member of a tree can see that tree. Admins can browse any tree. The list includes `canEdit` for full editing and `canContribute` for existing owner or linked member permissions. For an admin browsing a tree they neither own nor belong to, both are false. Invitation codes, saved locations and attachments require owner or linked account access. Permanent removal requires both tree ownership and the Admin role.
 
 | Method and route | Stored procedure action |
 | --- | --- |

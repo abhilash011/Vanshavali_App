@@ -7,14 +7,19 @@ namespace Vanshavali.Infrastructure.Persistence;
 
 public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
 {
-    public sealed record TreeSummary(int TreeId, string TreeName, string? Description, int? DefaultRootMemberId, int MemberCount, int MemorialCount, bool CanEdit);
-    public sealed record ScopedResult(JsonElement? Body, int? Status = null, string? Message = null, bool? CanEdit = null);
+    public sealed record TreeSummary(
+        int TreeId, string TreeName, string? Description, int? DefaultRootMemberId,
+        int MemberCount, int MemorialCount, bool CanEdit, bool CanContribute);
+    public sealed record ScopedResult(
+        JsonElement? Body, int? Status = null, string? Message = null,
+        bool? CanEdit = null, bool? CanContribute = null);
 
     public async Task<IReadOnlyList<TreeSummary>> ListTreesAsync(int userId, CancellationToken cancellationToken)
     {
         const string sql = """
             SELECT t.TreeId, t.TreeName, t.Description, t.DefaultRootMemberId, counts.MemberCount, counts.MemorialCount,
-                CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role
+                CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role,
+                CONVERT(bit, CASE WHEN linked.TreeId = t.TreeId THEN 1 ELSE 0 END)
             FROM dbo.FamilyTrees t
             JOIN dbo.Users u ON u.UserId = @UserId AND u.IsActive = 1
             LEFT JOIN dbo.FamilyMembers linked ON linked.MemberId = u.LinkedMemberId AND linked.IsDeleted = 0
@@ -25,7 +30,7 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
                 LEFT JOIN dbo.MemberMemorials memorial ON memorial.MemberId = m.MemberId
                 WHERE m.TreeId = t.TreeId AND m.IsDeleted = 0
             ) counts
-            WHERE t.OwnerUserId = u.UserId OR linked.TreeId = t.TreeId
+            WHERE t.OwnerUserId = u.UserId OR linked.TreeId = t.TreeId OR u.Role = N'Admin'
             ORDER BY t.TreeName, t.TreeId;
             """;
         await using var connection = await database.OpenAsync(cancellationToken);
@@ -34,9 +39,10 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
         var trees = new List<TreeSummary>();
         while (await reader.ReadAsync(cancellationToken))
         {
-            var access = new TreeAccess(reader.GetBoolean(6), reader.GetString(7));
+            var access = new TreeAccess(reader.GetBoolean(6), reader.GetString(7), reader.GetBoolean(8));
             trees.Add(new(reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), access.CanEdit));
+                reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5),
+                access.CanEdit, access.CanContribute));
         }
         return trees;
     }
@@ -54,6 +60,8 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
         var access = await GetTreeAccessAsync(connection, transaction, treeId, userId, cancellationToken);
         if (access is null)
             return new(null, 404, "Family tree not found.");
+        if (!access.CanContribute && (write || action == "LIST_DELETED_JSON"))
+            return new(null, 403, "You have read-only access to this family tree.");
         if (hardDelete && (!access.Owner || access.Role != "Admin"))
             return new(null, 403, "Permanent removal requires a tree owner with the Admin role.");
 
@@ -129,6 +137,7 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
             : null;
 
         bool? canEdit = null;
+        bool? canContribute = null;
         if (action == "CREATE_TREE_JSON")
         {
             const string activeUserSql = "SELECT 1 FROM dbo.Users WHERE UserId = @UserId AND IsActive = 1;";
@@ -136,6 +145,7 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
             if (await userCheck.ExecuteScalarAsync(cancellationToken) is null)
                 return new(null, 403, "User account is not active.");
             canEdit = true;
+            canContribute = true;
         }
         else if (treeId is { } existingTreeId)
         {
@@ -154,6 +164,7 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
             else
             {
                 canEdit = access.CanEdit;
+                canContribute = access.CanContribute;
             }
         }
 
@@ -163,7 +174,7 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
 
         if (transaction is not null && result is not null && !Failed(result))
             await transaction.CommitAsync(cancellationToken);
-        return new(result, CanEdit: canEdit);
+        return new(result, CanEdit: canEdit, CanContribute: canContribute);
     }
 
     private static SqlParameter SpaceParameter(string name, Guid? value) =>
@@ -173,15 +184,18 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
         SqlConnection connection, SqlTransaction? transaction, int treeId, int userId, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role
+            SELECT CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role,
+                CONVERT(bit, CASE WHEN m.TreeId = t.TreeId THEN 1 ELSE 0 END)
             FROM dbo.FamilyTrees t
             JOIN dbo.Users u ON u.UserId = @UserId AND u.IsActive = 1
             LEFT JOIN dbo.FamilyMembers m ON m.MemberId = u.LinkedMemberId AND m.IsDeleted = 0
-            WHERE t.TreeId = @TreeId AND (t.OwnerUserId = u.UserId OR m.TreeId = t.TreeId);
+            WHERE t.TreeId = @TreeId AND (t.OwnerUserId = u.UserId OR m.TreeId = t.TreeId OR u.Role = N'Admin');
             """;
         await using var command = Query(connection, transaction, sql, Number("@TreeId", treeId), Number("@UserId", userId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? new(reader.GetBoolean(0), reader.GetString(1)) : null;
+        return await reader.ReadAsync(cancellationToken)
+            ? new(reader.GetBoolean(0), reader.GetString(1), reader.GetBoolean(2))
+            : null;
     }
 
     private static async Task<bool> HasCrossTreeLinksAsync(
@@ -202,8 +216,9 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
         return await command.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
-    private sealed record TreeAccess(bool Owner, string Role)
+    private sealed record TreeAccess(bool Owner, string Role, bool Linked)
     {
-        public bool CanEdit => Owner || Role is "Editor" or "Admin";
+        public bool CanContribute => Owner || Linked;
+        public bool CanEdit => Owner || (Linked && Role is "Editor" or "Admin");
     }
 }

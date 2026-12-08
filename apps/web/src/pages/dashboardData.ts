@@ -8,6 +8,7 @@ export type DashboardTree = {
   memberCount: number;
   memorialCount: number;
   canEdit?: boolean;
+  canContribute?: boolean;
 };
 
 let cachedTrees: DashboardTree[] | null = null;
@@ -32,7 +33,7 @@ function isDashboardTree(value: unknown): value is DashboardTree {
     (isCount(tree.defaultRootMemberId) && tree.defaultRootMemberId > 0);
   return isCount(tree.treeId) && tree.treeId > 0 && typeof tree.treeName === 'string' &&
     (tree.description === null || typeof tree.description === 'string') &&
-    validRoot &&
+    validRoot && (tree.canContribute === undefined || typeof tree.canContribute === 'boolean') &&
     isCount(tree.memberCount) && isCount(tree.memorialCount) && tree.memorialCount <= tree.memberCount;
 }
 
