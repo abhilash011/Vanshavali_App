@@ -126,3 +126,5 @@ internal sealed class SessionSecurityOperationFilter : IOperationFilter
         });
     }
 }
+
+public partial class Program;

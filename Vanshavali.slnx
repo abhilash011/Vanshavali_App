@@ -5,4 +5,7 @@
     <Project Path="src/Vanshavali.Domain/Vanshavali.Domain.csproj" />
     <Project Path="src/Vanshavali.Infrastructure/Vanshavali.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vanshavali.Tests/Vanshavali.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -1,0 +1,379 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WebSession } from '../auth/webSession';
+import { LanguageProvider } from '../i18n/translations';
+import FamilyTreePage from '../pages/FamilyTreePage';
+import { FamilyMapModal } from '../pages/family-tree/FamilyMapModal';
+import { ImportMembersModal, MemberFormModal, TrashMembersModal } from '../pages/family-tree/FamilyTreeOverlays';
+import { MilestonesCalendarModal } from '../pages/family-tree/MilestonesCalendarModal';
+import type { FamilyMember } from '../pages/family-tree/types';
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function makeMember(partial: Partial<FamilyMember> & Pick<FamilyMember, 'id' | 'name'>): FamilyMember {
+  return {
+    gender: 'male',
+    status: 'Living',
+    dob: '',
+    dod: '',
+    fid: null,
+    mid: null,
+    pids: [],
+    occupation: '',
+    bloodGroup: '',
+    birthplace: '',
+    city: '',
+    phone: '',
+    email: '',
+    img: '',
+    notes: '',
+    ...partial,
+  };
+}
+
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+}
+
+describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
+  const session: WebSession = {
+    userId: 10,
+    username: 'asha',
+    role: 'Admin',
+    linkedMemberId: 1,
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState({}, '', '/family-tree?treeId=1');
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/family-trees/1/members')) {
+        return jsonResponse([
+          {
+            id: '1',
+            name: 'Asha Rao',
+            gender: 'female',
+            status: 'Living',
+            dob: '1988-02-14',
+            dod: '',
+            fid: null,
+            mid: null,
+            pids: [],
+            partnerships: [],
+            occupation: 'Architect',
+            bloodGroup: 'O+',
+            birthplace: 'Pune',
+            city: 'Mumbai',
+            phone: '',
+            email: '',
+            img: '',
+            notes: '',
+          },
+        ]);
+      }
+      if (url === '/api/v1/family-trees') {
+        return jsonResponse([
+          { treeId: 1, treeName: 'Rao Lineage', role: 'Admin', memberCount: 1, defaultRootMemberId: '1' },
+        ]);
+      }
+      if (url.startsWith('/api/v1/notifications')) {
+        return jsonResponse({ unreadCount: 0, items: [] });
+      }
+      return jsonResponse({}, 404);
+    });
+  });
+
+  it('starts open on desktop and toggles closed/open via Hide panel and Tools button', async () => {
+    setViewportWidth(1280);
+    const user = userEvent.setup();
+
+    render(
+      <LanguageProvider>
+        <FamilyTreePage session={session} unavailable={false} onNavigate={vi.fn()} onRetry={vi.fn()} onSignedOut={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    const drawer = await waitFor(() => document.getElementById('ft-left-actions-drawer'));
+    expect(drawer).toHaveClass('is-open');
+    expect(drawer).toHaveAttribute('aria-hidden', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Hide panel' }));
+    expect(drawer).toHaveClass('is-closed');
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+
+    const toggleBtn = screen.getByRole('button', { name: /Tools/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggleBtn);
+    expect(drawer).toHaveClass('is-open');
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('starts collapsed on mobile width and opens when tapping Tools', async () => {
+    setViewportWidth(390);
+    const user = userEvent.setup();
+
+    render(
+      <LanguageProvider>
+        <FamilyTreePage session={session} unavailable={false} onNavigate={vi.fn()} onRetry={vi.fn()} onSignedOut={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    const drawer = await waitFor(() => document.getElementById('ft-left-actions-drawer'));
+    expect(drawer).toHaveClass('is-closed');
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+
+    await user.click(screen.getByRole('button', { name: /Tools/i }));
+    expect(drawer).toHaveClass('is-open');
+    expect(drawer).toHaveAttribute('aria-hidden', 'false');
+  });
+});
+
+describe('MemberFormModal validations & partnership metadata', () => {
+  const existingSpouse = makeMember({ id: '2', name: 'Dev Rao', gender: 'male' });
+
+  it('validates surname, email, GPS bounds, and submits partnership metadata when valid', async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MemberFormModal
+        open
+        editingMember={null}
+        editingInvitation={null}
+        editingLocation={null}
+        editingPlaces={[]}
+        members={[existingSpouse]}
+        saving={false}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    const firstNameInput = screen.getByLabelText(/First Name/i);
+    await user.type(firstNameInput, 'Kavya');
+
+    // Missing last name on new member
+    const form = firstNameInput.closest('form')!;
+    fireEvent.submit(form);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Please enter the last name/i);
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Valid name + invalid email
+    const lastNameInput = document.getElementById('ft-f-last') as HTMLInputElement;
+    const emailInput = document.getElementById('ft-f-email') as HTMLInputElement;
+    await user.type(lastNameInput, 'Rao');
+    await user.type(emailInput, 'not-an-email');
+    fireEvent.submit(form);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address for the invitation.');
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Valid email + invalid GPS latitude
+    await user.clear(emailInput);
+    await user.type(emailInput, 'kavya@example.com');
+    const latInput = screen.getAllByPlaceholderText('18.520430')[0];
+    const lngInput = screen.getAllByPlaceholderText('73.856744')[0];
+    await user.type(latInput, '95');
+    await user.type(lngInput, '79.08');
+    fireEvent.submit(form);
+    expect(screen.getByRole('alert')).toHaveTextContent(/latitude.*-90.*90/i);
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Fix latitude & choose spouse + Divorced partnership type
+    await user.clear(latInput);
+    await user.type(latInput, '21.1458');
+    const spouseSelect = screen.getByLabelText(/Spouse \/ Partner/i);
+    await user.selectOptions(spouseSelect, '2');
+    const relTypeSelect = screen.getByLabelText(/Relationship Status/i);
+    await user.selectOptions(relTypeSelect, 'Divorced');
+    fireEvent.submit(form);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const [savedPayload, , extras] = onSave.mock.calls[0];
+    expect(savedPayload.name).toBe('Kavya Rao');
+    expect(savedPayload.partnerships).toEqual([
+      expect.objectContaining({
+        partnerId: '2',
+        relationshipType: 'Divorced',
+      }),
+    ]);
+    expect(extras.places).toEqual([
+      expect.objectContaining({
+        latitude: 21.1458,
+        longitude: 79.08,
+      }),
+    ]);
+  });
+});
+
+describe('ImportMembersModal, TrashMembersModal, FamilyMapModal, MilestonesCalendarModal', () => {
+  it('validates invalid import text and imports both GEDCOM and JSON cleanly', async () => {
+    const onImport = vi.fn();
+    const user = userEvent.setup();
+
+    render(<ImportMembersModal open importing={false} onClose={vi.fn()} onImport={onImport} />);
+
+    const textarea = screen.getByLabelText(/Or paste JSON array or GEDCOM text/i);
+    await user.type(textarea, 'not json or gedcom');
+    await user.click(screen.getByRole('button', { name: 'Import into Database' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Invalid format/i);
+    expect(onImport).not.toHaveBeenCalled();
+
+    await user.clear(textarea);
+    fireEvent.change(textarea, {
+      target: { value: '[{"id":"1","name":"Asha Rao","gender":"female","status":"Living"}]' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Import into Database' }));
+    expect(onImport).toHaveBeenCalledWith([
+      expect.objectContaining({ id: '1', name: 'Asha Rao', gender: 'female' }),
+    ]);
+
+    onImport.mockClear();
+    fireEvent.change(textarea, {
+      target: {
+        value: '0 HEAD\n0 @I1@ INDI\n1 NAME Mohan /Sharma/\n1 SEX M\n0 TRLR',
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Import into Database' }));
+    expect(onImport).toHaveBeenCalledWith([
+      expect.objectContaining({ name: 'Mohan Sharma', gender: 'male' }),
+    ]);
+  });
+
+  it('renders TrashMembersModal empty and populated states and invokes restore/permanent delete callbacks', async () => {
+    const onRestore = vi.fn();
+    const onPermanentDelete = vi.fn();
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <TrashMembersModal
+        open
+        deletedMembers={[]}
+        onClose={vi.fn()}
+        onRestore={onRestore}
+        onPermanentDelete={onPermanentDelete}
+      />,
+    );
+    expect(screen.getByText('No deleted members available to restore in this tree.')).toBeInTheDocument();
+
+    const deletedMember = {
+      id: '42',
+      name: 'Harish Verma',
+      gender: 'male' as const,
+      status: 'Deceased' as const,
+      dob: '1940-01-01',
+      dod: '2018-04-04',
+      fid: null,
+      mid: null,
+      pids: [],
+      occupation: 'Teacher',
+      bloodGroup: '',
+      birthplace: '',
+      city: 'Nagpur',
+      phone: '',
+      email: '',
+      img: '',
+      notes: '',
+      deletedAtUtc: '2026-12-01T00:00:00Z',
+    };
+
+    rerender(
+      <TrashMembersModal
+        open
+        deletedMembers={[deletedMember]}
+        canPermanentDelete
+        onClose={vi.fn()}
+        onRestore={onRestore}
+        onPermanentDelete={onPermanentDelete}
+      />,
+    );
+
+    expect(screen.getByText('✦ Late Harish Verma')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '↺ Restore' }));
+    expect(onRestore).toHaveBeenCalledWith('42');
+
+    await user.click(screen.getByRole('button', { name: 'Delete Forever' }));
+    expect(onPermanentDelete).toHaveBeenCalledWith(deletedMember);
+  });
+
+  it('renders FamilyMapModal empty state and coordinate pins directory', async () => {
+    const onSelectMember = vi.fn();
+    const m1 = makeMember({ id: '1', name: 'Sonia Verma', gender: 'female', city: 'Pune' });
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <FamilyMapModal
+        open
+        members={[m1]}
+        placesByMemberId={{}}
+        locationsByMemberId={{}}
+        onClose={vi.fn()}
+        onSelectMember={onSelectMember}
+      />,
+    );
+    expect(screen.getByText('No member locations saved yet')).toBeInTheDocument();
+
+    rerender(
+      <FamilyMapModal
+        open
+        members={[m1]}
+        placesByMemberId={{
+          '1': [{ placeId: 10, placeLabel: 'Current Home', latitude: 18.5204, longitude: 73.8567, notes: 'Kothrud' }],
+        }}
+        locationsByMemberId={{}}
+        onClose={vi.fn()}
+        onSelectMember={onSelectMember}
+      />,
+    );
+
+    expect(screen.getByText(/1\s+saved\s+location/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Sonia Verma/i }));
+    await user.click(screen.getByRole('button', { name: 'View in Tree' }));
+    expect(onSelectMember).toHaveBeenCalledWith('1');
+  });
+
+  it('filters MilestonesCalendarModal across birthdays, memorials, and anniversaries', async () => {
+    const m1 = makeMember({ id: '1', name: 'Neha Rao', gender: 'female', dob: '1992-08-15', pids: ['2'] });
+    const m2 = makeMember({
+      id: '2',
+      name: 'Rajesh Rao',
+      gender: 'male',
+      status: 'Deceased',
+      dob: '1960-01-20',
+      dod: '2022-03-11',
+      pids: ['1'],
+      partnerships: [{ partnerId: '1', relationshipType: 'Married', startDate: '2015-11-22', endDate: '', isCurrent: true }],
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MilestonesCalendarModal
+        open
+        members={[m1, m2]}
+        onClose={vi.fn()}
+        onSelectMember={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Neha Rao's Birthday")).toBeInTheDocument();
+    expect(screen.getByText('✦ Late Rajesh Rao Remembrance')).toBeInTheDocument();
+    expect(screen.getByText('Rajesh Rao & Neha Rao')).toBeInTheDocument();
+
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: /Memorials/i }));
+    });
+    expect(screen.getByText('✦ Late Rajesh Rao Remembrance')).toBeInTheDocument();
+    expect(screen.queryByText("Neha Rao's Birthday")).not.toBeInTheDocument();
+  });
+});
