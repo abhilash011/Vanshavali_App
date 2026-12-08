@@ -15,9 +15,35 @@ export type UpdateCheckOutcome = {
   statusMessage: string;
 };
 
+export function compareSemver(left: string | null | undefined, right: string | null | undefined): number {
+  if (!left || !right) return 0;
+  const parse = (v: string) =>
+    v
+      .split('-')[0]
+      .split('.')
+      .map((s) => Number.parseInt(s, 10) || 0);
+  const a = parse(left.trim());
+  const b = parse(right.trim());
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av > bv ? 1 : -1;
+  }
+  return 0;
+}
+
 export function getInstalledBuildInfo() {
+  const manifest = Updates.manifest as { extra?: { expoClient?: { version?: string } } } | null;
+  const runningOtaVersion = manifest?.extra?.expoClient?.version;
+  const nativeVersion = Application.nativeApplicationVersion ?? APP_CONFIG.appVersion;
+  const appVersion =
+    runningOtaVersion && compareSemver(runningOtaVersion, nativeVersion) > 0
+      ? runningOtaVersion
+      : nativeVersion;
+
   return {
-    appVersion: Application.nativeApplicationVersion ?? APP_CONFIG.appVersion,
+    appVersion,
     buildNumber: Application.nativeBuildVersion ?? String(Platform.OS === 'ios' ? APP_CONFIG.iosBuildNumber : APP_CONFIG.androidVersionCode),
     runtimeVersion: Updates.runtimeVersion ?? APP_CONFIG.runtimeVersion,
     updateId: Updates.updateId ?? null,
@@ -55,14 +81,32 @@ export async function checkAndFetchUpdatesFromServer(autoDownloadOta: boolean): 
     serverStatus = null;
   }
 
-  let otaIsAvailable = Boolean(serverStatus?.otaUpdateAvailable);
+  const installedBuildNum = Number.parseInt(info.buildNumber, 10) || 0;
+  const serverBuildNum =
+    APP_CONFIG.platform === 'ios'
+      ? serverStatus?.iosBuildNumber ?? 0
+      : serverStatus?.androidVersionCode ?? 0;
+  const isServerVersionNewer = Boolean(
+    serverStatus &&
+      (compareSemver(serverStatus.latestVersion, info.appVersion) > 0 ||
+        (serverBuildNum > 0 && installedBuildNum > 0 && serverBuildNum > installedBuildNum)),
+  );
+
+  let otaIsAvailable = Boolean(isServerVersionNewer && serverStatus?.otaUpdateAvailable);
   let otaReadyToReload = false;
   let otaError: string | null = null;
 
   if (Updates.isEnabled) {
     try {
       const check = await Updates.checkForUpdateAsync();
-      if (check.isAvailable) {
+      const checkManifest = check.manifest as { extra?: { expoClient?: { version?: string } }; metadata?: { appVersion?: string } } | undefined;
+      const candidateVersion =
+        checkManifest?.metadata?.appVersion ??
+        checkManifest?.extra?.expoClient?.version ??
+        serverStatus?.latestVersion;
+      const isCandidateNewer = !candidateVersion || compareSemver(candidateVersion, info.appVersion) > 0;
+
+      if (check.isAvailable && (isCandidateNewer || isServerVersionNewer)) {
         otaIsAvailable = true;
         if (autoDownloadOta) {
           const fetched = await Updates.fetchUpdateAsync();
@@ -76,19 +120,19 @@ export async function checkAndFetchUpdatesFromServer(autoDownloadOta: boolean): 
     }
   }
 
-  const nativeUpdateUrl =
-    serverStatus?.nativeUpdateAvailable
-      ? APP_CONFIG.platform === 'ios'
-        ? serverStatus.iosInstallUrl
-        : serverStatus.androidDownloadUrl
-      : null;
+  const hasNativeUpdate = Boolean(isServerVersionNewer && serverStatus?.nativeUpdateAvailable);
+  const nativeUpdateUrl = hasNativeUpdate
+    ? APP_CONFIG.platform === 'ios'
+      ? serverStatus!.iosInstallUrl
+      : serverStatus!.androidDownloadUrl
+    : null;
 
   let statusMessage = `You are up to date (v${info.appVersion}).`;
   if (otaReadyToReload) {
     statusMessage = `New update v${serverStatus?.latestVersion ?? info.appVersion} downloaded and ready to apply.`;
   } else if (otaIsAvailable) {
     statusMessage = `OTA update available from ${baseUrl}. Tap Install Update to fetch.`;
-  } else if (serverStatus?.nativeUpdateAvailable) {
+  } else if (hasNativeUpdate && serverStatus) {
     statusMessage = `New app release v${serverStatus.latestVersion} is available for ${APP_CONFIG.platform.toUpperCase()}.`;
   } else if (!serverStatus) {
     statusMessage = `Could not reach update server (${baseUrl}).`;

@@ -72,6 +72,17 @@ public sealed partial class MobileUpdatesController(IWebHostEnvironment environm
             return MultipartDirective(new { type = "noUpdateAvailable" });
         }
 
+        // Never offer an OTA bundle unless its appVersion is strictly newer than the client's installed version.
+        var manifestAppVersion = ReadManifestAppVersion(doc.RootElement);
+        var clientAppVersion = (Request.Headers["expo-app-version"].FirstOrDefault()
+                                ?? Request.Query["currentVersion"].FirstOrDefault()
+                                ?? string.Empty).Trim();
+        var baselineVersion = !string.IsNullOrWhiteSpace(clientAppVersion) ? clientAppVersion : runtimeVersion;
+        if (!string.IsNullOrWhiteSpace(manifestAppVersion) && CompareVersions(manifestAppVersion, baselineVersion) <= 0)
+        {
+            return MultipartDirective(new { type = "noUpdateAvailable" });
+        }
+
         var rewrittenJson = RewriteRelativeUrls(doc.RootElement);
         return MultipartPart("manifest", rewrittenJson);
     }
@@ -112,6 +123,7 @@ public sealed partial class MobileUpdatesController(IWebHostEnvironment environm
             : release.RuntimeVersion;
 
         string? platformOtaId = normalizedPlatform == "ios" ? release.IosUpdateId : release.AndroidUpdateId;
+        string? manifestAppVersion = null;
         var manifestFile = Path.Combine(MobileUpdatesRoot, "manifests", normalizedPlatform, $"{activeRuntime}.json");
         if (System.IO.File.Exists(manifestFile))
         {
@@ -120,6 +132,7 @@ public sealed partial class MobileUpdatesController(IWebHostEnvironment environm
                 using var mDoc = JsonDocument.Parse(await System.IO.File.ReadAllTextAsync(manifestFile, cancellationToken));
                 if (mDoc.RootElement.TryGetProperty("id", out var idEl) && !string.IsNullOrWhiteSpace(idEl.GetString()))
                     platformOtaId = idEl.GetString();
+                manifestAppVersion = ReadManifestAppVersion(mDoc.RootElement);
             }
             catch
             {
@@ -127,7 +140,11 @@ public sealed partial class MobileUpdatesController(IWebHostEnvironment environm
             }
         }
 
-        var otaUpdateAvailable = !string.IsNullOrWhiteSpace(platformOtaId) &&
+        var effectiveOtaVersion = !string.IsNullOrWhiteSpace(manifestAppVersion) ? manifestAppVersion : release.LatestVersion;
+        var isOtaStrictlyNewer = string.IsNullOrWhiteSpace(currentVersion) ||
+                                 CompareVersions(effectiveOtaVersion, currentVersion) > 0;
+        var otaUpdateAvailable = isOtaStrictlyNewer &&
+                                 !string.IsNullOrWhiteSpace(platformOtaId) &&
                                  !string.IsNullOrWhiteSpace(currentUpdateId) &&
                                  !string.Equals(platformOtaId, currentUpdateId.Trim(), StringComparison.OrdinalIgnoreCase);
 
@@ -219,6 +236,27 @@ public sealed partial class MobileUpdatesController(IWebHostEnvironment environm
         }
 
         return JsonSerializer.Serialize(dict, JsonOptions);
+    }
+
+    private static string? ReadManifestAppVersion(JsonElement root)
+    {
+        if (root.TryGetProperty("metadata", out var meta) &&
+            meta.ValueKind == JsonValueKind.Object &&
+            meta.TryGetProperty("appVersion", out var appVer) &&
+            appVer.ValueKind == JsonValueKind.String)
+        {
+            return appVer.GetString();
+        }
+        if (root.TryGetProperty("extra", out var extra) &&
+            extra.ValueKind == JsonValueKind.Object &&
+            extra.TryGetProperty("expoClient", out var client) &&
+            client.ValueKind == JsonValueKind.Object &&
+            client.TryGetProperty("version", out var clientVer) &&
+            clientVer.ValueKind == JsonValueKind.String)
+        {
+            return clientVer.GetString();
+        }
+        return null;
     }
 
     private static string ResolveUrl(string serverBaseUrl, string? pathOrUrl)

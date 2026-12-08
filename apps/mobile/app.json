@@ -13,7 +13,10 @@
       "enabled": true,
       "url": "https://vanshavali.runasp.net/api/v1/mobile/updates",
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-app-version": "1.1.0"
+      }
     },
     "splash": {
       "image": "./assets/splash-icon.png",

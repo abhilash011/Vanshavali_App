@@ -7,8 +7,8 @@ export function UpdateBanner() {
   const { outcome, applying, bannerDismissed, dismissBanner, installNow } = useAppUpdates();
 
   const hasOtaReady = Boolean(outcome?.otaReadyToReload || outcome?.otaIsAvailable);
-  const hasNativeUpdate = Boolean(outcome?.serverStatus?.nativeUpdateAvailable);
-  const isForced = Boolean(outcome?.serverStatus?.forceUpdate);
+  const hasNativeUpdate = Boolean(outcome?.nativeUpdateUrl);
+  const isForced = Boolean((hasOtaReady || hasNativeUpdate) && outcome?.serverStatus?.forceUpdate);
 
   if (!outcome || (!hasOtaReady && !hasNativeUpdate) || (bannerDismissed && !isForced)) {
     return null;
