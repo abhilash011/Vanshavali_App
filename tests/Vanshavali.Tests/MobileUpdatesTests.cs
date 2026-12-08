@@ -106,10 +106,18 @@ public sealed class MobileUpdatesTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
-    public async Task AndroidApkRoute_RedirectsToMobileInstallPageWhenBinaryNotUploadedYet()
+    public async Task AndroidApkRoute_ServesApkBinaryWhenPresentOrRedirectsWhenAbsent()
     {
-        var res = await _client.GetAsync("/mobile-updates/vanshavali-android.apk");
-        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
-        Assert.Contains("/mobile-updates/vanshavali-ios.html", res.Headers.Location?.ToString());
+        var res = await _client.GetAsync("/mobile-updates/vanshavali-android.apk", HttpCompletionOption.ResponseHeadersRead);
+        if (res.StatusCode == HttpStatusCode.OK)
+        {
+            Assert.Equal("application/vnd.android.package-archive", res.Content.Headers.ContentType?.MediaType);
+            Assert.True((res.Content.Headers.ContentLength ?? 0) > 1_000_000);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+            Assert.Contains("/mobile-updates/vanshavali-ios.html", res.Headers.Location?.ToString());
+        }
     }
 }
