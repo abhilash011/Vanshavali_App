@@ -2,18 +2,57 @@
   "expo": {
     "name": "Vanshavali",
     "slug": "vanshavali",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "scheme": "vanshavali",
+    "version": "1.1.0",
+    "runtimeVersion": "1.1.0",
+    "orientation": "default",
+    "platforms": ["ios", "android"],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "updates": {
+      "enabled": true,
+      "url": "https://vanshavali.runasp.net/api/v1/mobile/updates",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFF9EF"
+    },
+    "ios": {
+      "bundleIdentifier": "com.vanshavali.app",
+      "buildNumber": "2",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Capture family member profile photos and document scans.",
+        "NSPhotoLibraryUsageDescription": "Choose family member photos from your library.",
+        "NSLocationWhenInUseUsageDescription": "Save your current family home or ancestral location coordinates."
+      }
+    },
     "android": {
       "package": "com.vanshavali.app",
+      "versionCode": 2,
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#FFF9EF",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png"
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
-    "plugins": []
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-updates"
+    ]
   }
 }

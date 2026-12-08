@@ -2,9 +2,13 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Vanshavali.Api.Auth;
+using Vanshavali.Api.SiteStats;
 using Vanshavali.Infrastructure;
 using Vanshavali.Infrastructure.Persistence;
 
@@ -18,9 +22,15 @@ builder.Services.AddAuthentication(SessionAuthentication.SchemeName)
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IPasswordHasher<string>, PasswordHasher<string>>();
 builder.Services.AddScoped<AccountRegistration>();
+builder.Services.AddSingleton<SiteStatsStore>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("site-visits", limiter =>
+    {
+        limiter.PermitLimit = 120;
+        limiter.Window = TimeSpan.FromSeconds(10);
+    });
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -85,6 +95,24 @@ if (!builder.Configuration.GetValue("Hosting:DisableHttpsRedirection", false))
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+var mobileUpdatesRoot = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "mobile-updates");
+Directory.CreateDirectory(mobileUpdatesRoot);
+var mobileContentTypes = new FileExtensionContentTypeProvider();
+mobileContentTypes.Mappings[".hbc"] = "application/octet-stream";
+mobileContentTypes.Mappings[".bundle"] = "application/javascript";
+mobileContentTypes.Mappings[".apk"] = "application/vnd.android.package-archive";
+mobileContentTypes.Mappings[".ipa"] = "application/octet-stream";
+mobileContentTypes.Mappings[".plist"] = "application/xml";
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(mobileUpdatesRoot),
+    RequestPath = "/mobile-updates",
+    ContentTypeProvider = mobileContentTypes,
+    ServeUnknownFileTypes = true,
+    DefaultContentType = "application/octet-stream"
+});
+
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

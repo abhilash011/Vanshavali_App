@@ -1,0 +1,31 @@
+export const COLORS = {
+  bgCream: '#FFF9EF',
+  bgSoft: '#FAF4E6',
+  bgGoldWash: '#FFF2BF',
+  bgGoldPill: '#FFF0BE',
+  cardBg: '#FFFFFF',
+  navy: '#14223D',
+  navySoft: '#223659',
+  gold: '#F5C518',
+  goldDark: '#9D6800',
+  border: '#EEE3D0',
+  text: '#14223D',
+  textMuted: '#596274',
+  male: '#0284c7',
+  maleBg: '#F0F9FF',
+  female: '#be185d',
+  femaleBg: '#FDF2F8',
+  other: '#7c3aed',
+  otherBg: '#F5F3FF',
+  deceased: '#b45309',
+  deceasedBg: '#FFFBEB',
+  success: '#15803d',
+  successBg: '#DCFCE7',
+  danger: '#dc2626',
+  dangerBg: '#FEE2E2',
+} as const;
+
+export const LAYOUT = {
+  maxContentWidth: 920,
+  tabletBreakpoint: 768,
+} as const;

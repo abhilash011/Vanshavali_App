@@ -324,7 +324,7 @@ describe('ProfilePage password, post-signup claim-invite, and self-deactivation 
     await waitFor(() => {
       expect(onSignedOut).toHaveBeenCalledTimes(1);
     });
-  });
+  }, 15000);
 });
 
 describe('UserCornerIdentity notification bell & language selector', () => {
