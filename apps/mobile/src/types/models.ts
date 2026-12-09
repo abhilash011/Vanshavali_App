@@ -83,9 +83,26 @@ export type MemberApprovalInfo = {
   approvalId: number;
   memberId: number;
   approvedByUserId: number;
-  approvedByUsername: string;
-  approvedByName: string;
-  createdAtUtc: string;
+  approverUsername?: string;
+  approverName?: string;
+  approvedByUsername?: string;
+  approvedByName?: string;
+  validationNote?: string | null;
+  approvedAtUtc?: string;
+  createdAtUtc?: string;
+};
+
+export type TreeMemorialItem = {
+  id: string;
+  name: string;
+  gender: Gender;
+  dob: string;
+  dod: string;
+  passingPlace: string;
+  restingPlace: string;
+  causeOfDeath: string;
+  tribute: string;
+  img: string;
 };
 
 export type DeletedMemberItem = FamilyMember & {
@@ -97,9 +114,12 @@ export type DashboardTree = {
   treeId: number;
   treeName: string;
   description: string | null;
-  role: string;
+  role?: string;
   memberCount: number;
+  memorialCount?: number;
   defaultRootMemberId: number | null;
+  canEdit?: boolean;
+  canContribute?: boolean;
 };
 
 export type MobileSession = {
@@ -200,6 +220,10 @@ export type TreeLink = {
   y1?: number;
   x2?: number;
   y2?: number;
+  mx?: number;
+  my?: number;
+  endX?: number;
+  endY?: number;
   d?: string;
   gold: boolean;
   relationshipType?: PartnershipType;

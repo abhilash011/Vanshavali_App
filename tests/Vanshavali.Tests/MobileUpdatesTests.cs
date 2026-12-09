@@ -26,7 +26,7 @@ public sealed class MobileUpdatesTests(WebApplicationFactory<Program> factory)
         Assert.True(olderDoc.RootElement.GetProperty("updateAvailable").GetBoolean());
         Assert.EndsWith("/api/v1/mobile/updates", olderDoc.RootElement.GetProperty("otaManifestUrl").GetString());
 
-        var iosRes = await _client.GetAsync("/api/v1/mobile/version?platform=ios&currentVersion=1.1.0&buildNumber=2&currentUpdateId=embedded-different-id");
+        var iosRes = await _client.GetAsync("/api/v1/mobile/version?platform=ios&currentVersion=1.2.0&buildNumber=3&currentUpdateId=embedded-different-id");
         Assert.Equal(HttpStatusCode.OK, iosRes.StatusCode);
 
         using var iosDoc = JsonDocument.Parse(await iosRes.Content.ReadAsStringAsync());
@@ -36,7 +36,7 @@ public sealed class MobileUpdatesTests(WebApplicationFactory<Program> factory)
         Assert.False(iosDoc.RootElement.GetProperty("updateAvailable").GetBoolean());
         Assert.Contains("/mobile-updates/", iosDoc.RootElement.GetProperty("iosInstallUrl").GetString());
 
-        var upToDateAndroidRes = await _client.GetAsync("/api/v1/mobile/version?platform=android&currentVersion=1.1.0&buildNumber=2&currentUpdateId=embedded-different-id");
+        var upToDateAndroidRes = await _client.GetAsync("/api/v1/mobile/version?platform=android&currentVersion=1.2.0&buildNumber=3&currentUpdateId=embedded-different-id");
         Assert.Equal(HttpStatusCode.OK, upToDateAndroidRes.StatusCode);
 
         using var upToDateAndroidDoc = JsonDocument.Parse(await upToDateAndroidRes.Content.ReadAsStringAsync());
@@ -78,24 +78,24 @@ public sealed class MobileUpdatesTests(WebApplicationFactory<Program> factory)
     [InlineData("ios")]
     public async Task ExpoUpdatesEndpoint_ServesPublishedManifest_AndReturnsNoUpdateWhenUpToDate(string platform)
     {
-        // Freshly installed v1.1.0 APK with a different embedded updateId must NOT receive an update for v1.1.0
+        // Freshly installed v1.2.0 APK with a different embedded updateId must NOT receive an update for v1.2.0
         var sameVersionReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/mobile/updates");
         sameVersionReq.Headers.Add("expo-protocol-version", "1");
         sameVersionReq.Headers.Add("expo-platform", platform);
         sameVersionReq.Headers.Add("expo-runtime-version", "1.1.0");
-        sameVersionReq.Headers.Add("expo-app-version", "1.1.0");
+        sameVersionReq.Headers.Add("expo-app-version", "1.2.0");
         sameVersionReq.Headers.Add("expo-current-update-id", "embedded-different-id");
 
         var sameVersionRes = await _client.SendAsync(sameVersionReq);
         Assert.Equal(HttpStatusCode.OK, sameVersionRes.StatusCode);
         Assert.Contains("noUpdateAvailable", await sameVersionRes.Content.ReadAsStringAsync());
 
-        // Older installed app version (1.0.0) running compatible runtime 1.1.0 receives the 1.1.0 OTA manifest
+        // Older installed app version (1.1.0) running compatible runtime 1.1.0 receives the 1.2.0 OTA manifest
         var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/mobile/updates");
         req.Headers.Add("expo-protocol-version", "1");
         req.Headers.Add("expo-platform", platform);
         req.Headers.Add("expo-runtime-version", "1.1.0");
-        req.Headers.Add("expo-app-version", "1.0.0");
+        req.Headers.Add("expo-app-version", "1.1.0");
 
         var res = await _client.SendAsync(req);
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);

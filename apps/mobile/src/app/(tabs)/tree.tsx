@@ -1,17 +1,27 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MemberDetailSheet } from '../../components/MemberDetailSheet';
 import { MemberFormModal, type MemberFormSavePayload } from '../../components/MemberFormModal';
+import { MobileCornerAccountMenu } from '../../components/MobileCornerAccountMenu';
 import { TreeCanvas } from '../../components/TreeCanvas';
+import {
+  FamilyMapModal,
+  MemorialGalleryModal,
+  TreeFormModal,
+  TreeMilestonesModal,
+} from '../../components/TreeExplorerModals';
 import { TreeToolsModal } from '../../components/TreeToolsModal';
 import { useAuth } from '../../context/AuthContext';
-import { findTopAncestor, getById } from '../../engine/treeEngine';
+import { findTopAncestor, getById, isDeceased } from '../../engine/treeEngine';
 import { useLanguage } from '../../i18n/translations';
 import {
   createMember,
+  createTree,
   deleteMember,
+  deleteTree,
+  getTreeMemorials,
   getTreeMetadata,
   importMembers,
   listDeletedMembers,
@@ -20,7 +30,9 @@ import {
   restoreMember,
   saveMemberInvite,
   saveMemberPlaces,
+  setDefaultTreeRoot,
   updateMember,
+  updateTree,
 } from '../../services/apiClient';
 import { COLORS } from '../../theme/tokens';
 import type {
@@ -29,42 +41,72 @@ import type {
   FamilyMember,
   MemberApprovalInfo,
   MemberInvitationInfo,
+  MemberLocationInfo,
   MemberPlaceInfo,
+  TreeMemorialItem,
 } from '../../types/models';
 
 export default function FamilyTreeTabScreen() {
-  const params = useLocalSearchParams<{ treeId?: string }>();
+  const params = useLocalSearchParams<{ treeId?: string; memberId?: string }>();
   const { session } = useAuth();
   const { t } = useLanguage();
 
   const [trees, setTrees] = useState<DashboardTree[]>([]);
   const [activeTreeId, setActiveTreeId] = useState<number | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
-  const [rootId, setRootId] = useState('');
+  const [branchRootId, setBranchRootId] = useState<string | null>(null);
   const [focalId, setFocalId] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusMemberId, setFocusMemberId] = useState<string | null>(null);
+  const [focusSeq, setFocusSeq] = useState(0);
+
   const [invitationsByMember, setInvitationsByMember] = useState<Record<string, MemberInvitationInfo>>({});
+  const [locationsByMember, setLocationsByMember] = useState<Record<string, MemberLocationInfo>>({});
   const [placesByMember, setPlacesByMember] = useState<Record<string, MemberPlaceInfo[]>>({});
   const [approvalsByMember, setApprovalsByMember] = useState<Record<string, MemberApprovalInfo[]>>({});
+  const [createdMemberIds, setCreatedMemberIds] = useState<string[]>([]);
   const [deletedMembers, setDeletedMembers] = useState<DeletedMemberItem[]>([]);
+  const [memorials, setMemorials] = useState<TreeMemorialItem[] | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [loadingDeleted, setLoadingDeleted] = useState(false);
+  const [loadingMemorials, setLoadingMemorials] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
+  const [treeFormState, setTreeFormState] = useState<{ open: boolean; tree: DashboardTree | null }>({
+    open: false,
+    tree: null,
+  });
+  const [memorialModalOpen, setMemorialModalOpen] = useState(false);
+  const [mapModalOpen, setMapModalOpen] = useState(false);
+  const [milestonesOpen, setMilestonesOpen] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [treeFormError, setTreeFormError] = useState<string | null>(null);
+  const [restorePrompt, setRestorePrompt] = useState<{ id: string; name: string } | null>(null);
 
-  const loadTrees = useCallback(async () => {
+  const jumpAndSelect = useCallback((id: string) => {
+    setSelectedId(id);
+    setFocusMemberId(id);
+    setFocusSeq((s) => s + 1);
+  }, []);
+
+  const loadTrees = useCallback(async (preferredTreeId?: number) => {
     const loaded = await listTrees();
     setTrees(loaded);
-    const requested = typeof params.treeId === 'string' ? Number.parseInt(params.treeId, 10) : NaN;
+    const requested =
+      preferredTreeId ?? (typeof params.treeId === 'string' ? Number.parseInt(params.treeId, 10) : NaN);
     const chosen =
       (Number.isSafeInteger(requested) && loaded.find((x) => x.treeId === requested)) ||
       (activeTreeId && loaded.find((x) => x.treeId === activeTreeId)) ||
       loaded[0];
     if (chosen) setActiveTreeId(chosen.treeId);
-    else setLoading(false);
+    else {
+      setActiveTreeId(null);
+      setLoading(false);
+    }
   }, [params.treeId, activeTreeId]);
 
   const loadTreeContents = useCallback(async (treeId: number) => {
@@ -72,10 +114,15 @@ export default function FamilyTreeTabScreen() {
     try {
       const [loadedMembers, meta] = await Promise.all([listTreeMembers(treeId), getTreeMetadata(treeId)]);
       setMembers(loadedMembers);
+      setCreatedMemberIds(meta.createdMemberIds.map(String));
 
       const invMap: Record<string, MemberInvitationInfo> = {};
       for (const inv of meta.invitations) invMap[String(inv.memberId)] = inv;
       setInvitationsByMember(invMap);
+
+      const locMap: Record<string, MemberLocationInfo> = {};
+      for (const loc of meta.locations) locMap[String(loc.memberId)] = loc;
+      setLocationsByMember(locMap);
 
       const pMap: Record<string, MemberPlaceInfo[]> = {};
       for (const p of meta.places) {
@@ -92,15 +139,18 @@ export default function FamilyTreeTabScreen() {
       setApprovalsByMember(aMap);
 
       const linkedKey = session?.linkedMemberId ? String(session.linkedMemberId) : '';
-      const initialFocal = (linkedKey && loadedMembers.some((m) => m.id === linkedKey) ? linkedKey : loadedMembers[0]?.id) ?? '';
+      const initialFocal =
+        (linkedKey && loadedMembers.some((m) => m.id === linkedKey) ? linkedKey : loadedMembers[0]?.id) ?? '';
       setFocalId((prev) => (prev && loadedMembers.some((m) => m.id === prev) ? prev : initialFocal));
 
-      const firstId = loadedMembers[0]?.id ?? '';
-      setRootId(firstId ? findTopAncestor(loadedMembers, firstId) : '');
+      const paramMemberId = typeof params.memberId === 'string' ? params.memberId : '';
+      if (paramMemberId && loadedMembers.some((m) => m.id === paramMemberId)) {
+        jumpAndSelect(paramMemberId);
+      }
     } finally {
       setLoading(false);
     }
-  }, [session?.linkedMemberId]);
+  }, [session?.linkedMemberId, params.memberId, jumpAndSelect]);
 
   useEffect(() => {
     void loadTrees();
@@ -108,13 +158,73 @@ export default function FamilyTreeTabScreen() {
 
   useEffect(() => {
     if (activeTreeId) {
+      setBranchRootId(null);
+      setRestorePrompt(null);
       void loadTreeContents(activeTreeId);
     }
   }, [activeTreeId, loadTreeContents]);
 
   const activeTree = trees.find((x) => x.treeId === activeTreeId) ?? null;
-  const canEdit = session?.role === 'Admin' || activeTree?.role === 'Admin' || activeTree?.role === 'Editor';
+  const canEditTree = Boolean(
+    session?.role === 'Admin' ||
+      activeTree?.canEdit ||
+      activeTree?.role === 'Admin' ||
+      activeTree?.role === 'Editor',
+  );
+  const canContribute = Boolean(
+    canEditTree || activeTree?.canContribute !== false,
+  );
+  const myLinkedMemberId = session?.linkedMemberId ? String(session.linkedMemberId) : '';
+
+  const canEditMember = useCallback(
+    (memberId: string | null | undefined) => {
+      if (!memberId || !canContribute) return false;
+      if (canEditTree) return true;
+      return memberId === myLinkedMemberId || createdMemberIds.includes(memberId);
+    },
+    [canContribute, canEditTree, myLinkedMemberId, createdMemberIds],
+  );
+
+  const mainRootId = useMemo(() => {
+    if (members.length === 0) return '';
+    if (activeTree?.defaultRootMemberId) {
+      const def = String(activeTree.defaultRootMemberId);
+      if (members.some((m) => m.id === def)) return def;
+    }
+    const anchor = (myLinkedMemberId && members.some((m) => m.id === myLinkedMemberId) ? myLinkedMemberId : members[0].id);
+    return findTopAncestor(members, anchor);
+  }, [members, activeTree?.defaultRootMemberId, myLinkedMemberId]);
+
+  const effectiveRootId = useMemo(() => {
+    if (branchRootId && members.some((m) => m.id === branchRootId)) return branchRootId;
+    return mainRootId;
+  }, [branchRootId, members, mainRootId]);
+
+  const showReturnMain = Boolean(branchRootId && effectiveRootId !== mainRootId);
+  const rootPerson = effectiveRootId ? getById(members, effectiveRootId) ?? null : null;
   const selectedMember = selectedId ? getById(members, selectedId) ?? null : null;
+  const memorialCount = useMemo(() => members.filter(isDeceased).length, [members]);
+
+  function handleSwitchTreeBranch(personId: string) {
+    const newRoot = findTopAncestor(members, personId);
+    setBranchRootId(newRoot);
+    setFocusMemberId(personId);
+    setFocusSeq((s) => s + 1);
+  }
+
+  async function handleOpenMemorials() {
+    if (!activeTreeId) return;
+    setMemorialModalOpen(true);
+    setLoadingMemorials(true);
+    try {
+      const items = await getTreeMemorials(activeTreeId);
+      setMemorials(items);
+    } catch {
+      setMemorials(null);
+    } finally {
+      setLoadingMemorials(false);
+    }
+  }
 
   async function handleSaveMember(payload: MemberFormSavePayload) {
     if (!activeTreeId) return;
@@ -145,7 +255,7 @@ export default function FamilyTreeTabScreen() {
       setFormOpen(false);
       setEditingMember(null);
       await loadTreeContents(activeTreeId);
-      if (savedId) setSelectedId(savedId);
+      if (savedId) jumpAndSelect(savedId);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not save member.');
     } finally {
@@ -166,6 +276,7 @@ export default function FamilyTreeTabScreen() {
           onPress: () => {
             void deleteMember(activeTreeId, member.id, false).then(() => {
               setSelectedId(null);
+              setRestorePrompt({ id: member.id, name: member.name });
               void loadTreeContents(activeTreeId);
             });
           },
@@ -183,45 +294,159 @@ export default function FamilyTreeTabScreen() {
       .finally(() => setLoadingDeleted(false));
   }
 
+  async function handleSaveTree(payload: {
+    treeName: string;
+    description: string | null;
+    defaultRootMemberId?: number | null;
+  }) {
+    setSaving(true);
+    setTreeFormError(null);
+    try {
+      if (treeFormState.tree) {
+        await updateTree(
+          treeFormState.tree.treeId,
+          payload.treeName,
+          payload.description,
+          payload.defaultRootMemberId,
+        );
+        setTreeFormState({ open: false, tree: null });
+        await loadTrees(treeFormState.tree.treeId);
+      } else {
+        const res = await createTree(payload.treeName, payload.description);
+        setTreeFormState({ open: false, tree: null });
+        await loadTrees(res.data?.treeId);
+      }
+    } catch (err) {
+      setTreeFormError(err instanceof Error ? err.message : 'Could not save tree.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteTree(treeId: number, force: boolean) {
+    setSaving(true);
+    try {
+      await deleteTree(treeId, force);
+      setTreeFormState({ open: false, tree: null });
+      await loadTrees();
+    } catch (err) {
+      setTreeFormError(err instanceof Error ? err.message : 'Could not delete tree.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.toolbar}>
+      {/* Top Explorer Navigation Bar (Brand + Avatar DDL Menu matching Web) */}
+      <View style={styles.topbar}>
         <View style={{ flex: 1 }}>
           <Text style={styles.treeTitle} numberOfLines={1}>
-            {activeTree?.treeName || t('familyTrees')}
+            🌳 {activeTree?.treeName || 'Family Tree Explorer'}
           </Text>
-          <Text style={styles.treeSub}>{members.length} members</Text>
+          <Text style={styles.treeSub} numberOfLines={1}>
+            {activeTree ? `${members.length} members · ${memorialCount} memorials` : 'Vanshavali'}
+          </Text>
         </View>
-        {canEdit && activeTreeId && (
-          <Pressable
-            style={styles.addBtn}
-            onPress={() => {
+        <MobileCornerAccountMenu
+          onSelectTree={(tid, mid) => {
+            setActiveTreeId(tid);
+            if (mid) setTimeout(() => jumpAndSelect(String(mid)), 400);
+          }}
+        />
+      </View>
+
+      <View style={styles.stageWrap}>
+        {/* Floating Lineage Pill Bar */}
+        {activeTree && (
+          <View style={styles.lineageBar}>
+            <Text style={styles.lineageText} numberOfLines={1}>
+              {t('showingLineage')}{' '}
+              <Text style={styles.lineageStrong}>
+                {rootPerson ? `${rootPerson.name}'s Tree` : activeTree.treeName}
+              </Text>
+            </Text>
+            {showReturnMain && (
+              <Pressable
+                style={styles.returnBtn}
+                onPress={() => {
+                  setBranchRootId(null);
+                  if (mainRootId) jumpAndSelect(mainRootId);
+                }}
+              >
+                <Text style={styles.returnBtnText}>{t('returnMainTree')}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
+        {/* Quick Restore Undo Toast */}
+        {restorePrompt && (
+          <View style={styles.undoBanner}>
+            <Text style={styles.undoText} numberOfLines={1}>
+              Removed <Text style={{ fontWeight: '800' }}>{restorePrompt.name}</Text>
+            </Text>
+            <Pressable
+              style={styles.undoBtn}
+              onPress={() => {
+                if (!activeTreeId) return;
+                void restoreMember(activeTreeId, restorePrompt.id).then(() => {
+                  const id = restorePrompt.id;
+                  setRestorePrompt(null);
+                  void loadTreeContents(activeTreeId).then(() => jumpAndSelect(id));
+                });
+              }}
+            >
+              <Text style={styles.undoBtnText}>↺ Restore</Text>
+            </Pressable>
+            <Pressable onPress={() => setRestorePrompt(null)}>
+              <Text style={styles.dismissText}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {loading && members.length === 0 ? (
+          <View style={styles.centerBox}>
+            <ActivityIndicator size="large" color={COLORS.navy} />
+            <Text style={styles.loadingText}>Loading family tree…</Text>
+          </View>
+        ) : !activeTreeId ? (
+          <View style={styles.centerBox}>
+            <Text style={styles.emptyHeading}>No family trees yet</Text>
+            <Text style={styles.loadingText}>
+              Create your first family tree to add members, relationships, and golden memorials.
+            </Text>
+            <Pressable
+              style={styles.createTreeBtn}
+              onPress={() => {
+                setTreeFormError(null);
+                setTreeFormState({ open: true, tree: null });
+              }}
+            >
+              <Text style={styles.createTreeText}>+ Create Family Tree</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <TreeCanvas
+            members={members}
+            rootId={effectiveRootId}
+            focalId={focalId}
+            selectedId={selectedId}
+            focusMemberId={focusMemberId}
+            focusSeq={focusSeq}
+            toolsOpen={toolsOpen}
+            onToggleTools={() => setToolsOpen((p) => !p)}
+            onSelectMember={(id) => setSelectedId(id)}
+            onSwitchTree={handleSwitchTreeBranch}
+            canContribute={canContribute}
+            onOpenAddMember={() => {
               setEditingMember(null);
               setFormError(null);
               setFormOpen(true);
             }}
-          >
-            <Text style={styles.addBtnText}>+ Add</Text>
-          </Pressable>
+          />
         )}
-        <Pressable style={styles.toolsBtn} onPress={() => setToolsOpen(true)}>
-          <Text style={styles.toolsBtnText}>☰ {t('tools')}</Text>
-        </Pressable>
       </View>
-
-      {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={COLORS.navy} />
-        </View>
-      ) : (
-        <TreeCanvas
-          members={members}
-          rootId={rootId}
-          focalId={focalId}
-          selectedId={selectedId}
-          onSelectMember={setSelectedId}
-        />
-      )}
 
       <MemberDetailSheet
         visible={Boolean(selectedMember)}
@@ -230,13 +455,26 @@ export default function FamilyTreeTabScreen() {
         members={members}
         focalId={focalId}
         currentUserId={session?.userId ?? 0}
-        canEdit={canEdit}
-        canDelete={canEdit}
+        canEdit={canEditMember(selectedMember?.id)}
+        canDelete={canEditMember(selectedMember?.id)}
+        canApproveOther={Boolean(canContribute && selectedMember && selectedMember.id !== myLinkedMemberId)}
+        canSetDefaultRoot={canEditTree}
+        isDefaultRoot={Boolean(
+          selectedMember && activeTree?.defaultRootMemberId === Number.parseInt(selectedMember.id, 10),
+        )}
         invitation={selectedMember ? invitationsByMember[selectedMember.id] : null}
         places={selectedMember ? placesByMember[selectedMember.id] ?? [] : []}
         approvals={selectedMember ? approvalsByMember[selectedMember.id] ?? [] : []}
         onClose={() => setSelectedId(null)}
-        onSelectMember={(id) => setSelectedId(id)}
+        onSelectMember={(id) => jumpAndSelect(id)}
+        onSetFocal={(id) => setFocalId(id)}
+        onSwitchTree={handleSwitchTreeBranch}
+        onSetDefaultRoot={(id) => {
+          if (!activeTreeId) return;
+          void setDefaultTreeRoot(activeTreeId, id)
+            .then(() => loadTrees(activeTreeId))
+            .catch(() => undefined);
+        }}
         onEdit={(m) => {
           setSelectedId(null);
           setEditingMember(m);
@@ -267,18 +505,32 @@ export default function FamilyTreeTabScreen() {
         trees={trees}
         members={members}
         focalId={focalId}
+        memorialCount={memorialCount}
         deletedMembers={deletedMembers}
         loadingDeleted={loadingDeleted}
-        canEdit={canEdit}
+        canContribute={canContribute}
+        canEditTree={canEditTree}
         onClose={() => setToolsOpen(false)}
         onSelectTree={(id) => setActiveTreeId(id)}
         onChangeFocal={(id) => setFocalId(id)}
-        onSelectMember={(id) => setSelectedId(id)}
+        onSelectMember={(id) => jumpAndSelect(id)}
         onOpenAddMember={() => {
           setEditingMember(null);
           setFormError(null);
           setFormOpen(true);
         }}
+        onOpenNewTree={() => {
+          setTreeFormError(null);
+          setTreeFormState({ open: true, tree: null });
+        }}
+        onOpenTreeSettings={() => {
+          if (!activeTree) return;
+          setTreeFormError(null);
+          setTreeFormState({ open: true, tree: activeTree });
+        }}
+        onOpenMemorials={() => void handleOpenMemorials()}
+        onOpenMap={() => setMapModalOpen(true)}
+        onOpenMilestones={() => setMilestonesOpen(true)}
         onLoadDeleted={handleLoadDeleted}
         onRestoreMember={async (id) => {
           if (!activeTreeId) return;
@@ -300,27 +552,128 @@ export default function FamilyTreeTabScreen() {
           if (activeTreeId) void loadTreeContents(activeTreeId);
         }}
       />
+
+      <TreeFormModal
+        visible={treeFormState.open}
+        editingTree={treeFormState.tree}
+        members={members}
+        saving={saving}
+        errorMessage={treeFormError}
+        onClose={() => setTreeFormState({ open: false, tree: null })}
+        onSave={handleSaveTree}
+        onDelete={handleDeleteTree}
+      />
+
+      <MemorialGalleryModal
+        visible={memorialModalOpen}
+        members={members}
+        memorials={memorials}
+        loading={loadingMemorials}
+        onClose={() => setMemorialModalOpen(false)}
+        onSelectMemorial={(id) => jumpAndSelect(id)}
+      />
+
+      <FamilyMapModal
+        visible={mapModalOpen}
+        members={members}
+        placesByMemberId={placesByMember}
+        locationsByMemberId={locationsByMember}
+        onClose={() => setMapModalOpen(false)}
+        onSelectMember={(id) => jumpAndSelect(id)}
+      />
+
+      <TreeMilestonesModal
+        visible={milestonesOpen}
+        members={members}
+        onClose={() => setMilestonesOpen(false)}
+        onSelectMember={(id) => jumpAndSelect(id)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: COLORS.bgCream },
-  toolbar: {
+  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  topbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: '#fff',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
-  treeTitle: { color: COLORS.navy, fontFamily: 'serif', fontSize: 18, fontWeight: '700' },
-  treeSub: { color: COLORS.textMuted, fontSize: 12 },
-  addBtn: { backgroundColor: COLORS.gold, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 8 },
-  addBtnText: { color: COLORS.navy, fontSize: 12.5, fontWeight: '800' },
-  toolsBtn: { backgroundColor: COLORS.navy, borderRadius: 99, paddingHorizontal: 13, paddingVertical: 8 },
-  toolsBtnText: { color: COLORS.gold, fontSize: 12.5, fontWeight: '800' },
-  centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  treeTitle: { color: '#1E293B', fontSize: 16, fontWeight: '800' },
+  treeSub: { color: '#64748B', fontSize: 11.5, fontWeight: '600', marginTop: 1 },
+  stageWrap: { flex: 1, position: 'relative', backgroundColor: '#F4F6F9' },
+  lineageBar: {
+    position: 'absolute',
+    top: 8,
+    left: 12,
+    right: 12,
+    zIndex: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    elevation: 4,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+  },
+  lineageText: { color: '#64748B', fontSize: 11.5, flex: 1 },
+  lineageStrong: { color: '#1E293B', fontWeight: '800' },
+  returnBtn: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  returnBtnText: { color: '#1D4ED8', fontSize: 11, fontWeight: '800' },
+  undoBanner: {
+    position: 'absolute',
+    bottom: 66,
+    left: 14,
+    right: 14,
+    zIndex: 14,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    elevation: 5,
+  },
+  undoText: { flex: 1, color: '#92400E', fontSize: 12.5 },
+  undoBtn: {
+    backgroundColor: COLORS.gold,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  undoBtnText: { color: COLORS.navy, fontSize: 11.5, fontWeight: '800' },
+  dismissText: { color: '#92400E', fontSize: 14, fontWeight: '800', paddingHorizontal: 4 },
+  centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28, gap: 10 },
+  emptyHeading: { color: COLORS.navy, fontSize: 19, fontWeight: '800' },
+  loadingText: { color: '#64748B', fontSize: 13.5, textAlign: 'center' },
+  createTreeBtn: {
+    marginTop: 6,
+    backgroundColor: '#0284C7',
+    borderRadius: 99,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+  },
+  createTreeText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 });

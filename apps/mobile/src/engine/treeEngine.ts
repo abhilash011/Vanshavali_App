@@ -43,6 +43,43 @@ export function getChildren(members: readonly FamilyMember[], parentId: string):
   return members.filter((m) => m.fid === parentId || m.mid === parentId);
 }
 
+export function getSiblings(members: readonly FamilyMember[], person: FamilyMember | null): FamilyMember[] {
+  if (!person || (!person.fid && !person.mid)) return [];
+  return members.filter(
+    (m) =>
+      m.id !== person.id &&
+      ((person.fid && m.fid === person.fid) || (person.mid && m.mid === person.mid)),
+  );
+}
+
+export function hasHiddenParents(
+  members: readonly FamilyMember[],
+  positions: Record<string, NodePosition>,
+  member: FamilyMember,
+): boolean {
+  const hasFid = Boolean(member.fid && getById(members, member.fid) && !positions[member.fid]);
+  const hasMid = Boolean(member.mid && getById(members, member.mid) && !positions[member.mid]);
+  return hasFid || hasMid;
+}
+
+export function formatLifespanCompact(member: FamilyMember): string {
+  const bYear = member.dob ? member.dob.slice(0, 4) : '?';
+  if (isDeceased(member)) {
+    const dYear = member.dod ? member.dod.slice(0, 4) : '—';
+    const lived = calcAgeYears(member.dob, member.dod);
+    return `${bYear} – ${dYear}${lived !== null ? ` (Lived ${lived}y)` : ''}`;
+  }
+  const age = calcAgeYears(member.dob, null);
+  return member.dob ? `Born ${bYear}${age !== null ? ` • ${age} yrs` : ''}` : `ID: ${member.id}`;
+}
+
+export function yearsSince(iso: string | undefined): string {
+  const yrs = calcAgeYears(iso, null);
+  if (yrs === null) return '—';
+  if (yrs === 0) return 'Less than a year ago';
+  return yrs === 1 ? '1 year ago' : `${yrs} years ago`;
+}
+
 export function findTopAncestor(members: readonly FamilyMember[], memberId: string): string {
   let curr = getById(members, memberId);
   const visited = new Set<string>();
@@ -157,6 +194,8 @@ export function collectLinks(treeRoot: TreeUnit | null, positions: Record<string
         y1,
         x2,
         y2,
+        mx: (x1 + x2) / 2,
+        my: (y1 + y2) / 2,
         gold: isDeceased(prevMember) || isDeceased(sp) || relInfo?.relationshipType === 'Widowed',
         relationshipType: relInfo?.relationshipType ?? 'Married',
         startDate: relInfo?.startDate,
@@ -189,6 +228,8 @@ export function collectLinks(treeRoot: TreeUnit | null, positions: Record<string
           id: `pc-${unit.primary.id}-${childUnit.primary.id}`,
           kind: 'parent-child',
           ids: [unit.primary.id, childUnit.primary.id],
+          endX,
+          endY,
           d,
           gold: parentDeceased || isDeceased(childUnit.primary),
         });

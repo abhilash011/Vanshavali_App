@@ -10,6 +10,7 @@ import type {
   MemberPlaceInfo,
   MobileSession,
   NotificationItem,
+  TreeMemorialItem,
   TreeSearchHit,
   UserProfile,
 } from '../types/models';
@@ -43,6 +44,15 @@ export function getApiBaseUrl(): string {
 
 export function getAuthHeaders(): Record<string, string> {
   return activeToken ? { Authorization: `Bearer ${activeToken}` } : {};
+}
+
+export function resolveServerMediaUrl(url: string | null | undefined): string {
+  const raw = (url ?? '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('data:') || raw.startsWith('file:') || raw.startsWith('http://') || raw.startsWith('https://')) {
+    return raw;
+  }
+  return raw.startsWith('/') ? `${activeServerUrl}${raw}` : `${activeServerUrl}/${raw}`;
 }
 
 async function parseError(res: Response): Promise<string> {
@@ -297,7 +307,7 @@ function normalizeMembers(raw: unknown): FamilyMember[] {
       city: m.city ? String(m.city) : '',
       phone: m.phone ? String(m.phone) : '',
       email: m.email ? String(m.email) : '',
-      img: m.img ? String(m.img) : '',
+      img: resolveServerMediaUrl(m.img ? String(m.img) : ''),
       notes: m.notes ? String(m.notes) : '',
     };
   });
@@ -398,6 +408,44 @@ export const approveMember = (treeId: number, memberId: string, validationNote?:
 
 export const revokeMemberApproval = (treeId: number, memberId: string) =>
   apiFetch<unknown>(`/api/v1/family-trees/${treeId}/members/${memberId}/approve`, { method: 'DELETE' });
+
+export const setDefaultTreeRoot = (treeId: number, memberId: string) =>
+  apiFetch<DashboardTree>(`/api/v1/family-trees/${treeId}/default-root/${encodeURIComponent(memberId)}`, {
+    method: 'PUT',
+  });
+
+export const sendMemberInviteEmail = (
+  treeId: number,
+  memberId: string,
+  payload?: { email?: string | null; referNo?: string | null },
+) =>
+  apiFetch<MemberInvitationInfo & { emailSent?: boolean; emailStatusMessage?: string }>(
+    `/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/invite/send-email`,
+    { method: 'POST', body: payload ?? {} },
+  );
+
+export async function getTreeMemorials(treeId: number): Promise<TreeMemorialItem[]> {
+  const raw = await apiFetch<unknown[]>(`/api/v1/family-trees/${treeId}/memorials`);
+  return (Array.isArray(raw) ? raw : []).map((item) => {
+    const r = item as Record<string, unknown>;
+    return {
+      id: String(r.id ?? ''),
+      name: String(r.name ?? 'Memorial Member'),
+      gender: r.gender === 'female' || r.gender === 'other' ? r.gender : 'male',
+      dob: r.dob ? String(r.dob).slice(0, 10) : '',
+      dod: r.dod ? String(r.dod).slice(0, 10) : '',
+      passingPlace: r.passingPlace ? String(r.passingPlace) : '',
+      restingPlace: r.restingPlace ? String(r.restingPlace) : '',
+      causeOfDeath: r.causeOfDeath ? String(r.causeOfDeath) : '',
+      tribute: r.tribute ? String(r.tribute) : '',
+      img: resolveServerMediaUrl(r.img ? String(r.img) : ''),
+    };
+  });
+}
+
+export function getAttachmentUrl(treeId: number, memberId: string, attachmentId: number): string {
+  return `${activeServerUrl}/api/v1/family-trees/${treeId}/members/${encodeURIComponent(memberId)}/attachments/${attachmentId}`;
+}
 
 export const listAttachments = (treeId: number, memberId: string) =>
   apiFetch<MemberAttachmentInfo[]>(`/api/v1/family-trees/${treeId}/members/${memberId}/attachments`);
