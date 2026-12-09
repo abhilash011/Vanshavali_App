@@ -95,7 +95,7 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
     });
   });
 
-  it('starts open on desktop and toggles closed/open via Hide panel and Tools button', async () => {
+  it('keeps zoom controls and Tools drawer button outside topbar and independent of drawer state on desktop', async () => {
     setViewportWidth(1280);
     const user = userEvent.setup();
 
@@ -106,22 +106,32 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
     );
 
     const drawer = await waitFor(() => document.getElementById('ft-left-actions-drawer'));
+    const zoomRow = await waitFor(() => document.querySelector('.ft-left-zoom-row'));
+    const toggleBtn = screen.getByRole('button', { name: /Tools/i });
+    const topbar = document.querySelector('.ft-topbar');
+    const leftDock = document.querySelector('.ft-left-dock');
+
     expect(drawer).toHaveClass('is-open');
     expect(drawer).toHaveAttribute('aria-hidden', 'false');
+    expect(topbar).not.toContainElement(toggleBtn);
+    expect(leftDock).toContainElement(toggleBtn);
+    expect(leftDock).toContainElement(zoomRow as HTMLElement);
+    expect(drawer).not.toContainElement(zoomRow as HTMLElement);
+    expect(Boolean(toggleBtn.compareDocumentPosition(zoomRow!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Hide panel' }));
     expect(drawer).toHaveClass('is-closed');
     expect(drawer).toHaveAttribute('aria-hidden', 'true');
-
-    const toggleBtn = screen.getByRole('button', { name: /Tools/i });
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTitle('Zoom In')).toBeVisible();
+    expect(screen.getByTitle('Zoom Out')).toBeVisible();
 
     await user.click(toggleBtn);
     expect(drawer).toHaveClass('is-open');
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('starts collapsed on mobile width and opens when tapping Tools', async () => {
+  it('starts collapsed on mobile width while keeping zoom controls visible and opens when tapping Tools', async () => {
     setViewportWidth(390);
     const user = userEvent.setup();
 
@@ -132,8 +142,11 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
     );
 
     const drawer = await waitFor(() => document.getElementById('ft-left-actions-drawer'));
+    const zoomRow = await waitFor(() => document.querySelector('.ft-left-zoom-row'));
     expect(drawer).toHaveClass('is-closed');
     expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).not.toContainElement(zoomRow as HTMLElement);
+    expect(screen.getByTitle('Zoom In')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: /Tools/i }));
     expect(drawer).toHaveClass('is-open');

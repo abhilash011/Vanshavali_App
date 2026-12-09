@@ -976,15 +976,6 @@ export default function FamilyTreePage({
           >
             ← Dashboard
           </a>
-          <button
-            type="button"
-            className={`ft-btn ft-tools-toggle${actionsDrawerOpen ? ' is-active' : ''}`}
-            aria-expanded={actionsDrawerOpen}
-            aria-controls="ft-left-actions-drawer"
-            onClick={() => setActionsDrawerOpen((prev) => !prev)}
-          >
-            {t('tools')}
-          </button>
           <div className="ft-brand">🌳 Family Tree Explorer</div>
         </div>
 
@@ -1066,23 +1057,16 @@ export default function FamilyTreePage({
         />
       )}
 
-      <aside
-        id="ft-left-actions-drawer"
-        className={`ft-left-dock${actionsDrawerOpen ? ' is-open' : ' is-closed'}`}
-        aria-label="Family tree tools"
-        aria-hidden={!actionsDrawerOpen}
-      >
-        <div className="ft-left-card ft-left-drawer-header">
-          <span>{t('tools')}</span>
-          <button
-            type="button"
-            className="ft-btn ft-left-hide-btn"
-            onClick={() => setActionsDrawerOpen(false)}
-            aria-label={t('hideTools')}
-          >
-            ✕ {t('hideTools')}
-          </button>
-        </div>
+      <div className="ft-left-dock" aria-label="Family tree controls">
+        <button
+          type="button"
+          className={`ft-btn ft-tools-toggle${actionsDrawerOpen ? ' is-active' : ''}`}
+          aria-expanded={actionsDrawerOpen}
+          aria-controls="ft-left-actions-drawer"
+          onClick={() => setActionsDrawerOpen((prev) => !prev)}
+        >
+          {t('tools')}
+        </button>
 
         {activeTreeId && members.length > 0 && (
           <div className="ft-left-card ft-left-zoom-row">
@@ -1108,7 +1092,25 @@ export default function FamilyTreePage({
           </div>
         )}
 
-        <div className="ft-left-card ft-left-actions">
+        <aside
+          id="ft-left-actions-drawer"
+          className={`ft-left-actions-drawer${actionsDrawerOpen ? ' is-open' : ' is-closed'}`}
+          aria-label="Family tree tools"
+          aria-hidden={!actionsDrawerOpen}
+        >
+          <div className="ft-left-card ft-left-drawer-header">
+            <span>{t('tools')}</span>
+            <button
+              type="button"
+              className="ft-btn ft-left-hide-btn"
+              onClick={() => setActionsDrawerOpen(false)}
+              aria-label={t('hideTools')}
+            >
+              ✕ {t('hideTools')}
+            </button>
+          </div>
+
+          <div className="ft-left-card ft-left-actions">
           {trees.length > 0 && (
             <div className="ft-left-field">
               <label htmlFor="ft-tree-select">{session.role === 'Admin' ? 'All family trees' : 'Family tree'}</label>
@@ -1321,7 +1323,8 @@ export default function FamilyTreePage({
             </button>
           )}
         </div>
-      </aside>
+        </aside>
+      </div>
 
       {activeTree && (
         <div className="ft-lineage-bar">
