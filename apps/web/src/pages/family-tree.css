@@ -67,9 +67,7 @@
 .ft-topbar .dashboard-identity--compact {
   flex-wrap: nowrap;
   flex-shrink: 0;
-  margin-left: 6px;
-  padding-left: 10px;
-  border-left: 1px solid var(--ft-border);
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -328,6 +326,45 @@
 .ft-left-actions-drawer.is-open {
   transform: translateX(0);
   opacity: 1;
+}
+
+.ft-left-actions-drawer .ft-topbar-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  overflow: visible;
+  margin-left: 0;
+  padding: 8px;
+}
+
+.ft-left-actions-drawer .ft-topbar-controls .ft-search-wrap {
+  width: 100%;
+}
+
+.ft-left-actions-drawer .ft-topbar-controls .ft-input-group {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ft-left-actions-drawer .ft-topbar-controls .ft-input-group input {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  flex: 1;
+}
+
+.ft-left-actions-drawer .ft-topbar-controls .ft-btn-gold {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.ft-left-actions-drawer .ft-search-results {
+  left: 0;
+  right: 0;
+  width: 100%;
+  box-sizing: border-box;
+  z-index: 35;
 }
 
 .ft-left-drawer-header {

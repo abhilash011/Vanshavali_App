@@ -384,6 +384,17 @@ describe('UserCornerIdentity notification bell & language selector', () => {
       );
     });
 
+    expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+    expect(screen.queryByText('kiran')).not.toBeInTheDocument();
+
+    const avatarTrigger = screen.getByRole('button', { name: /kiran account menu/i });
+    expect(avatarTrigger.querySelector('.dashboard-avatar')).toBeInTheDocument();
+    expect(avatarTrigger.querySelector('.dashboard-avatar-arrow')).toBeInTheDocument();
+
+    await user.click(avatarTrigger);
+    expect(screen.getByText('kiran')).toBeInTheDocument();
+    expect(screen.getByText('User')).toBeInTheDocument();
+
     const langSelect = screen.getByRole('combobox', { name: 'Language' });
     await user.selectOptions(langSelect, 'hi');
     expect(localStorage.getItem('vanshavali.lang')).toBe('hi');

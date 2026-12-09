@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { WebSession } from '../auth/webSession';
 import { LANGUAGE_OPTIONS, useLanguage } from '../i18n/translations';
 import type { AppLanguage } from '../i18n/translations';
 import type { AppRoute } from './AuthLayout';
+import './UserCornerIdentity.css';
 
 type NotificationItem = {
   notificationId: number;
@@ -38,9 +39,13 @@ export function UserCornerIdentity({
   const { lang, setLang, t } = useLanguage();
   const [fetchedPhotoUrl, setFetchedPhotoUrl] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const notifWrapRef = useRef<HTMLDivElement | null>(null);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const menuId = useId();
+  const langSelectId = useId();
   const shouldFetchPhoto = photoUrl === undefined;
 
   const refreshNotifications = useCallback(async (signal?: AbortSignal) => {
@@ -68,15 +73,28 @@ export function UserCornerIdentity({
   }, [refreshNotifications, session.userId]);
 
   useEffect(() => {
-    if (!notifOpen) return;
+    if (!notifOpen && !menuOpen) return;
     function onDocClick(event: MouseEvent) {
-      if (notifWrapRef.current && !notifWrapRef.current.contains(event.target as Node)) {
+      const target = event.target as Node | null;
+      if (notifOpen && notifWrapRef.current && !notifWrapRef.current.contains(target)) {
         setNotifOpen(false);
       }
+      if (menuOpen && menuWrapRef.current && !menuWrapRef.current.contains(target)) {
+        setMenuOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setNotifOpen(false);
+      setMenuOpen(false);
     }
     document.addEventListener('click', onDocClick);
-    return () => document.removeEventListener('click', onDocClick);
-  }, [notifOpen]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [notifOpen, menuOpen]);
 
   useEffect(() => {
     if (!shouldFetchPhoto) return;
@@ -147,35 +165,8 @@ export function UserCornerIdentity({
   const initial = session.username.slice(0, 1).toUpperCase() || 'U';
   const roleLabel = session.role === 'Viewer' ? 'Member' : session.role;
 
-  const badgeContent = (
-    <>
-      <span className="dashboard-avatar" aria-hidden={activePhoto ? undefined : 'true'}>
-        {activePhoto ? (
-          <img className="dashboard-avatar-img" src={activePhoto} alt={`${session.username} profile`} />
-        ) : (
-          initial
-        )}
-      </span>
-      <span className="dashboard-username">{session.username}</span>
-      <span className="dashboard-role">{roleLabel}</span>
-    </>
-  );
-
   return (
     <div className={compact ? 'dashboard-identity dashboard-identity--compact' : 'dashboard-identity'}>
-      <select
-        className="dashboard-lang-select"
-        aria-label="Language"
-        value={lang}
-        onChange={(e) => setLang(e.target.value as AppLanguage)}
-      >
-        {LANGUAGE_OPTIONS.map((opt) => (
-          <option key={opt.code} value={opt.code}>
-            {opt.short} · {opt.label}
-          </option>
-        ))}
-      </select>
-
       <div className="dashboard-notif-wrap" ref={notifWrapRef}>
         <button
           type="button"
@@ -184,6 +175,7 @@ export function UserCornerIdentity({
           aria-expanded={notifOpen}
           onClick={() => {
             const next = !notifOpen;
+            setMenuOpen(false);
             setNotifOpen(next);
             if (next) void refreshNotifications();
           }}
@@ -225,28 +217,103 @@ export function UserCornerIdentity({
         )}
       </div>
 
-      {onNavigate ? (
-        <a
-          className="dashboard-identity-link"
-          href="/profile"
-          title="Open profile"
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onNavigate('/profile');
+      <div className="dashboard-avatar-wrap" ref={menuWrapRef}>
+        <button
+          type="button"
+          className={`dashboard-avatar-trigger${menuOpen ? ' is-open' : ''}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          aria-label={`${session.username} account menu`}
+          onClick={() => {
+            setNotifOpen(false);
+            setMenuOpen((prev) => !prev);
           }}
         >
-          {badgeContent}
-        </a>
-      ) : (
-        <span className="dashboard-identity-link">{badgeContent}</span>
-      )}
-
-      {onSignOut && (
-        <button className="dashboard-sign-out" type="button" onClick={onSignOut} disabled={signingOut}>
-          {signingOut ? t('signingOut') : t('signOut')}
+          <span className="dashboard-avatar" aria-hidden={activePhoto ? undefined : 'true'}>
+            {activePhoto ? (
+              <img className="dashboard-avatar-img" src={activePhoto} alt={`${session.username} profile`} />
+            ) : (
+              initial
+            )}
+          </span>
+          <svg
+            className="dashboard-avatar-arrow"
+            viewBox="0 0 12 12"
+            width="12"
+            height="12"
+            aria-hidden="true"
+          >
+            <path
+              d="M2.5 4.25L6 7.75L9.5 4.25"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </button>
-      )}
+
+        {menuOpen && (
+          <div id={menuId} className="dashboard-avatar-ddl" role="menu" aria-label="Account details">
+            <div className="dashboard-avatar-ddl-header">
+              <span className="dashboard-username">{session.username}</span>
+              <span className="dashboard-role">{roleLabel}</span>
+            </div>
+
+            <div className="dashboard-avatar-ddl-row">
+              <label className="dashboard-avatar-ddl-label" htmlFor={langSelectId}>
+                Language
+              </label>
+              <select
+                id={langSelectId}
+                className="dashboard-lang-select"
+                aria-label="Language"
+                value={lang}
+                onChange={(e) => setLang(e.target.value as AppLanguage)}
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.short} · {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {onNavigate && (
+              <a
+                className="dashboard-avatar-ddl-item"
+                role="menuitem"
+                href="/profile"
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  setMenuOpen(false);
+                  onNavigate('/profile');
+                }}
+              >
+                {t('profile')}
+              </a>
+            )}
+
+            {onSignOut && (
+              <button
+                className="dashboard-avatar-ddl-item dashboard-avatar-ddl-signout"
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onSignOut();
+                }}
+                disabled={signingOut}
+              >
+                {signingOut ? t('signingOut') : t('signOut')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

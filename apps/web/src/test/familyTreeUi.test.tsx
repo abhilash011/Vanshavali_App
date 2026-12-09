@@ -107,6 +107,7 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
 
     const drawer = await waitFor(() => document.getElementById('ft-left-actions-drawer'));
     const zoomRow = await waitFor(() => document.querySelector('.ft-left-zoom-row'));
+    const topbarControls = await waitFor(() => document.querySelector('.ft-topbar-controls--minimal'));
     const toggleBtn = screen.getByRole('button', { name: /Tools/i });
     const topbar = document.querySelector('.ft-topbar');
     const leftDock = document.querySelector('.ft-left-dock');
@@ -114,6 +115,10 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
     expect(drawer).toHaveClass('is-open');
     expect(drawer).toHaveAttribute('aria-hidden', 'false');
     expect(topbar).not.toContainElement(toggleBtn);
+    expect(topbar).not.toContainElement(topbarControls as HTMLElement);
+    expect(drawer).toContainElement(topbarControls as HTMLElement);
+    expect(drawer).toContainElement(screen.getByPlaceholderText(/Search/i));
+    expect(drawer).toContainElement(screen.getByRole('button', { name: /Memorials/i }));
     expect(leftDock).toContainElement(toggleBtn);
     expect(leftDock).toContainElement(zoomRow as HTMLElement);
     expect(drawer).not.toContainElement(zoomRow as HTMLElement);

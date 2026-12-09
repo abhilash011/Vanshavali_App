@@ -979,73 +979,6 @@ export default function FamilyTreePage({
           <div className="ft-brand">🌳 Family Tree Explorer</div>
         </div>
 
-        <div className="ft-topbar-controls ft-topbar-controls--minimal">
-          {activeTreeId && (
-            <>
-              <div className="ft-input-group ft-search-wrap" ref={searchWrapRef}>
-                <label htmlFor="ft-search-input">🔍</label>
-                <input
-                  id="ft-search-input"
-                  type="text"
-                  placeholder={t('searchPlaceholder')}
-                  autoComplete="off"
-                  value={searchQuery}
-                  onFocus={() => {
-                    if (searchQuery.trim()) setSearchOpen(true);
-                  }}
-                  onChange={(event) => {
-                    setSearchQuery(event.target.value);
-                    setSearchOpen(event.target.value.trim().length > 0);
-                  }}
-                />
-                {searchOpen && trimmedQuery && (
-                  <div ref={searchResultsRef} className="ft-search-results open">
-                    {searchHits.length > 0 ? (
-                      searchHits.map((m) => {
-                        const dec = isDeceased(m);
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            className={`ft-search-item${dec ? ' is-deceased' : ''}`}
-                            onClick={() => {
-                              setSearchOpen(false);
-                              setSearchQuery('');
-                              centerOnNode(m.id);
-                              setSelectedId(m.id);
-                            }}
-                          >
-                            <span>
-                              {dec ? <strong style={{ color: '#b45309' }}>✦ Late </strong> : null}
-                              {m.name}
-                            </span>
-                            <small>{tRelation(getRelationship(members, effectiveFocalId, m.id).label)}</small>
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <div className="ft-search-item" style={{ color: '#64748b' }}>
-                        No matches found
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <button
-                className="ft-btn ft-btn-gold"
-                type="button"
-                onClick={() => {
-                  setMemorialItems(null);
-                  setMemorialModalOpen(true);
-                }}
-              >
-                ✦ {t('memorials')} ({memorialCount})
-              </button>
-            </>
-          )}
-        </div>
-
         <UserCornerIdentity compact session={session} onNavigate={onNavigate} />
       </header>
 
@@ -1109,6 +1042,73 @@ export default function FamilyTreePage({
               ✕ {t('hideTools')}
             </button>
           </div>
+
+          {activeTreeId && (
+            <div className="ft-left-card ft-topbar-controls ft-topbar-controls--minimal">
+              <div className="ft-input-group ft-search-wrap" ref={searchWrapRef}>
+                <label htmlFor="ft-search-input">🔍</label>
+                <input
+                  id="ft-search-input"
+                  type="text"
+                  placeholder={t('searchPlaceholder')}
+                  autoComplete="off"
+                  value={searchQuery}
+                  onFocus={() => {
+                    if (searchQuery.trim()) setSearchOpen(true);
+                  }}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setSearchOpen(event.target.value.trim().length > 0);
+                  }}
+                />
+                {searchOpen && trimmedQuery && (
+                  <div ref={searchResultsRef} className="ft-search-results open">
+                    {searchHits.length > 0 ? (
+                      searchHits.map((m) => {
+                        const dec = isDeceased(m);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className={`ft-search-item${dec ? ' is-deceased' : ''}`}
+                            onClick={() => {
+                              setSearchOpen(false);
+                              setSearchQuery('');
+                              centerOnNode(m.id);
+                              setSelectedId(m.id);
+                              closeDrawerOnMobile();
+                            }}
+                          >
+                            <span>
+                              {dec ? <strong style={{ color: '#b45309' }}>✦ Late </strong> : null}
+                              {m.name}
+                            </span>
+                            <small>{tRelation(getRelationship(members, effectiveFocalId, m.id).label)}</small>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <div className="ft-search-item" style={{ color: '#64748b' }}>
+                        No matches found
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <button
+                className="ft-btn ft-btn-gold"
+                type="button"
+                onClick={() => {
+                  setMemorialItems(null);
+                  setMemorialModalOpen(true);
+                  closeDrawerOnMobile();
+                }}
+              >
+                ✦ {t('memorials')} ({memorialCount})
+              </button>
+            </div>
+          )}
 
           <div className="ft-left-card ft-left-actions">
           {trees.length > 0 && (
