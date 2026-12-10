@@ -21,9 +21,10 @@ export function AppMenuProvider({ children }: { children: React.ReactNode }) {
   const { installedInfo } = useAppUpdates();
   const { lang, setLang, t } = useLanguage();
 
-  const items: Array<{ key: string; route: '/(tabs)/dashboard' | '/(tabs)/tree' | '/(tabs)/milestones' | '/(tabs)/profile'; icon: string; label: string; match: string }> = [
+  const items: Array<{ key: string; route: '/(tabs)/dashboard' | '/(tabs)/tree' | '/(tabs)/match-maker' | '/(tabs)/milestones' | '/(tabs)/profile'; icon: string; label: string; match: string }> = [
     { key: 'dashboard', route: '/(tabs)/dashboard', icon: '⌂', label: t('overview'), match: 'dashboard' },
     { key: 'tree', route: '/(tabs)/tree', icon: '🌳', label: t('familyTrees'), match: 'tree' },
+    { key: 'match-maker', route: '/(tabs)/match-maker', icon: '♡', label: t('matchMaker'), match: 'match-maker' },
     { key: 'milestones', route: '/(tabs)/milestones', icon: '✦', label: t('milestones'), match: 'milestones' },
     { key: 'profile', route: '/(tabs)/profile', icon: '◉', label: t('profile'), match: 'profile' },
   ];

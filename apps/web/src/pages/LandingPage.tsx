@@ -179,7 +179,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || 'top');
   const [scrolled, setScrolled] = useState(false);
   const [mobileRelease, setMobileRelease] = useState({
-    latestVersion: '1.3.0',
+    latestVersion: '1.4.0',
     androidDownloadUrl: '/mobile-updates/vanshavali-android.apk',
     iosInstallUrl: '/mobile-updates/vanshavali-ios.html',
   });

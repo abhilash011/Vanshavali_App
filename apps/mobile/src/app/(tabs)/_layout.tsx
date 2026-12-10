@@ -23,6 +23,7 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="dashboard" options={{ title: t('overview') }} />
         <Tabs.Screen name="tree" options={{ title: t('familyTrees') }} />
+        <Tabs.Screen name="match-maker" options={{ title: t('matchMaker') }} />
         <Tabs.Screen name="milestones" options={{ title: t('milestones') }} />
         <Tabs.Screen name="profile" options={{ title: t('profile') }} />
       </Tabs>
