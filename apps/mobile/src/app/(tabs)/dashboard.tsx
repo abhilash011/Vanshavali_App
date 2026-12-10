@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -14,17 +15,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MobileCornerAccountMenu } from '../../components/MobileCornerAccountMenu';
+import { AppMenuButton } from '../../context/AppMenuContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAppUpdates } from '../../context/UpdateContext';
 import { LANGUAGE_OPTIONS, useLanguage } from '../../i18n/translations';
-import {
-  createTree,
-  getNotifications,
-  listTrees,
-  markAllNotificationsRead,
-} from '../../services/apiClient';
+import { createTree, listTrees, updateTreeCommunityLinks } from '../../services/apiClient';
 import { COLORS, LAYOUT } from '../../theme/tokens';
-import type { DashboardTree, NotificationItem } from '../../types/models';
+import type { DashboardTree } from '../../types/models';
 
 export default function DashboardScreen() {
   const { session } = useAuth();
@@ -32,24 +30,27 @@ export default function DashboardScreen() {
   const { lang, setLang, t } = useLanguage();
   const { width } = useWindowDimensions();
   const isTablet = width >= LAYOUT.tabletBreakpoint;
+  const isAdmin = session?.role === 'Admin';
 
   const [trees, setTrees] = useState<DashboardTree[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
+
   const [newTreeOpen, setNewTreeOpen] = useState(false);
   const [newTreeName, setNewTreeName] = useState('');
   const [newTreeDesc, setNewTreeDesc] = useState('');
   const [creatingTree, setCreatingTree] = useState(false);
 
+  const [linksModalTree, setLinksModalTree] = useState<DashboardTree | null>(null);
+  const [whatsappInput, setWhatsappInput] = useState('');
+  const [telegramInput, setTelegramInput] = useState('');
+  const [linksError, setLinksError] = useState<string | null>(null);
+  const [savingLinks, setSavingLinks] = useState(false);
+
   const loadData = useCallback(async () => {
     try {
-      const [loadedTrees, notifRes] = await Promise.all([listTrees(), getNotifications()]);
+      const loadedTrees = await listTrees();
       setTrees(loadedTrees);
-      setUnreadCount(notifRes.unreadCount);
-      setNotifications(notifRes.items);
     } catch {
       // handled silently or by auth unauthorized callback
     } finally {
@@ -81,35 +82,78 @@ export default function DashboardScreen() {
     }
   }
 
-  async function handleMarkAllRead() {
-    await markAllNotificationsRead().catch(() => undefined);
-    setUnreadCount(0);
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  function openGroupLinksEditor(tree: DashboardTree) {
+    setLinksModalTree(tree);
+    setWhatsappInput(tree.whatsappGroupUrl ?? '');
+    setTelegramInput(tree.telegramGroupUrl ?? '');
+    setLinksError(null);
+  }
+
+  async function handleSaveGroupLinks() {
+    if (!linksModalTree) return;
+    const wa = whatsappInput.trim() || null;
+    const tg = telegramInput.trim() || null;
+    if (wa && !/^https:\/\/([a-z0-9-]+\.)?(chat\.whatsapp\.com|wa\.me|whatsapp\.com)\//i.test(wa)) {
+      setLinksError('Enter a valid https:// WhatsApp group invite link (e.g. https://chat.whatsapp.com/...).');
+      return;
+    }
+    if (tg && !/^https:\/\/([a-z0-9-]+\.)?(t\.me|telegram\.me|telegram\.dog)\//i.test(tg)) {
+      setLinksError('Enter a valid https:// Telegram group invite link (e.g. https://t.me/...).');
+      return;
+    }
+
+    setSavingLinks(true);
+    setLinksError(null);
+    try {
+      const saved = await updateTreeCommunityLinks(linksModalTree.treeId, {
+        whatsappGroupUrl: wa,
+        telegramGroupUrl: tg,
+      });
+      setTrees((prev) =>
+        prev.map((item) =>
+          item.treeId === linksModalTree.treeId
+            ? { ...item, whatsappGroupUrl: saved.whatsappGroupUrl, telegramGroupUrl: saved.telegramGroupUrl }
+            : item,
+        ),
+      );
+      setLinksModalTree(null);
+    } catch (err) {
+      setLinksError(err instanceof Error ? err.message : 'Could not save community group links.');
+    } finally {
+      setSavingLinks(false);
+    }
+  }
+
+  function handleOpenGroupUrl(url: string) {
+    void Linking.openURL(url).catch(() => {
+      Alert.alert('Could not open link', 'Verify that WhatsApp or Telegram is installed on this device.');
+    });
   }
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View style={styles.topbar}>
+        <AppMenuButton />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.eyebrow}>VANSHAVALI WORKSPACE</Text>
+          <Text style={styles.greeting} numberOfLines={1}>
+            Welcome, {session?.fullName || session?.username}
+          </Text>
+        </View>
+        <MobileCornerAccountMenu
+          onSelectTree={(tid, mid) =>
+            router.push({
+              pathname: '/(tabs)/tree',
+              params: { treeId: String(tid), ...(mid ? { memberId: String(mid) } : {}) },
+            })
+          }
+        />
+      </View>
+
       <ScrollView
         contentContainerStyle={[styles.scroll, isTablet && { alignSelf: 'center', width: LAYOUT.maxContentWidth }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadData(); }} />}
       >
-        <View style={styles.topRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.eyebrow}>VANSHAVALI WORKSPACE</Text>
-            <Text style={styles.greeting}>Welcome, {session?.fullName || session?.username}</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <Pressable style={styles.bellBtn} onPress={() => setNotifOpen(true)}>
-              <Text style={styles.bellIcon}>🔔</Text>
-              {unreadCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-                </View>
-              )}
-            </Pressable>
-          </View>
-        </View>
-
         <View style={styles.langStrip}>
           {LANGUAGE_OPTIONS.map((opt) => (
             <Pressable
@@ -140,22 +184,65 @@ export default function DashboardScreen() {
           </View>
         ) : (
           <View style={[styles.grid, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
-            {trees.map((tree) => (
-              <Pressable
-                key={tree.treeId}
-                style={[styles.treeCard, isTablet && { width: '48%' }]}
-                onPress={() => router.push({ pathname: '/(tabs)/tree', params: { treeId: String(tree.treeId) } })}
-              >
-                <View style={styles.treeCardTop}>
-                  <Text style={styles.treeName}>{tree.treeName}</Text>
-                  <View style={styles.rolePill}>
-                    <Text style={styles.roleText}>{tree.role}</Text>
-                  </View>
+            {trees.map((tree) => {
+              const roleText = tree.role || (tree.canEdit ? 'Editor' : 'Member');
+              const hasLinks = Boolean(tree.whatsappGroupUrl || tree.telegramGroupUrl);
+              return (
+                <View key={tree.treeId} style={[styles.treeCard, isTablet && { width: '48%' }]}>
+                  <Pressable
+                    style={{ gap: 6 }}
+                    onPress={() => router.push({ pathname: '/(tabs)/tree', params: { treeId: String(tree.treeId) } })}
+                  >
+                    <View style={styles.treeCardTop}>
+                      <Text style={styles.treeName}>{tree.treeName}</Text>
+                      <View style={styles.rolePill}>
+                        <Text style={styles.roleText}>{roleText}</Text>
+                      </View>
+                    </View>
+                    {tree.description ? <Text style={styles.treeDesc} numberOfLines={2}>{tree.description}</Text> : null}
+                    <Text style={styles.treeMeta}>
+                      {tree.memberCount} members
+                      {typeof tree.memorialCount === 'number' ? ` · ${tree.memorialCount} memorials` : ''} · Open Tree →
+                    </Text>
+                  </Pressable>
+
+                  {(hasLinks || isAdmin) && (
+                    <View style={styles.groupBox}>
+                      <View style={styles.groupRow}>
+                        {tree.whatsappGroupUrl ? (
+                          <Pressable
+                            style={styles.waJoinBtn}
+                            onPress={() => handleOpenGroupUrl(tree.whatsappGroupUrl!)}
+                          >
+                            <Text style={styles.waJoinText}>💬 Join WhatsApp</Text>
+                          </Pressable>
+                        ) : null}
+
+                        {tree.telegramGroupUrl ? (
+                          <Pressable
+                            style={styles.tgJoinBtn}
+                            onPress={() => handleOpenGroupUrl(tree.telegramGroupUrl!)}
+                          >
+                            <Text style={styles.tgJoinText}>✈ Join Telegram</Text>
+                          </Pressable>
+                        ) : null}
+
+                        {isAdmin && (
+                          <Pressable
+                            style={styles.editLinksBtn}
+                            onPress={() => openGroupLinksEditor(tree)}
+                          >
+                            <Text style={styles.editLinksText}>
+                              {hasLinks ? '✎ Edit Group Links' : '+ WhatsApp / Telegram Links'}
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    </View>
+                  )}
                 </View>
-                {tree.description ? <Text style={styles.treeDesc} numberOfLines={2}>{tree.description}</Text> : null}
-                <Text style={styles.treeMeta}>{tree.memberCount} members · Tap to open →</Text>
-              </Pressable>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -180,38 +267,7 @@ export default function DashboardScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={notifOpen} animationType="slide" transparent onRequestClose={() => setNotifOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t('notifications')}</Text>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                {unreadCount > 0 && (
-                  <Pressable onPress={() => void handleMarkAllRead()}>
-                    <Text style={styles.markReadText}>{t('markAllRead')}</Text>
-                  </Pressable>
-                )}
-                <Pressable onPress={() => setNotifOpen(false)}>
-                  <Text style={{ color: '#fff', fontSize: 18 }}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              {notifications.length === 0 ? (
-                <Text style={styles.emptySub}>{t('noNotifications')}</Text>
-              ) : (
-                notifications.map((n) => (
-                  <View key={n.notificationId} style={[styles.notifCard, !n.isRead && styles.notifUnread]}>
-                    <Text style={styles.notifTitle}>{n.title}</Text>
-                    <Text style={styles.notifBody}>{n.body}</Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
+      {/* New Tree Modal */}
       <Modal visible={newTreeOpen} animationType="fade" transparent onRequestClose={() => setNewTreeOpen(false)}>
         <View style={styles.centerBackdrop}>
           <View style={styles.centerModal}>
@@ -219,12 +275,14 @@ export default function DashboardScreen() {
             <TextInput
               style={styles.input}
               placeholder="Tree Name (e.g., Kulkarni Lineage)"
+              placeholderTextColor="#94A3B8"
               value={newTreeName}
               onChangeText={setNewTreeName}
             />
             <TextInput
               style={styles.input}
               placeholder="Description (optional)"
+              placeholderTextColor="#94A3B8"
               value={newTreeDesc}
               onChangeText={setNewTreeDesc}
             />
@@ -239,47 +297,89 @@ export default function DashboardScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Admin WhatsApp & Telegram Group Links Modal */}
+      <Modal
+        visible={Boolean(linksModalTree)}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setLinksModalTree(null)}
+      >
+        <View style={styles.centerBackdrop}>
+          <View style={styles.centerModal}>
+            <Text style={styles.modalDarkTitle}>Community Group Links</Text>
+            <Text style={styles.modalSub}>{linksModalTree?.treeName}</Text>
+
+            {linksError ? <Text style={styles.linksError}>{linksError}</Text> : null}
+
+            <Text style={styles.fieldLabel}>WHATSAPP GROUP INVITE LINK</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="https://chat.whatsapp.com/..."
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              value={whatsappInput}
+              onChangeText={setWhatsappInput}
+            />
+
+            <Text style={styles.fieldLabel}>TELEGRAM GROUP / CHANNEL LINK</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="https://t.me/..."
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              value={telegramInput}
+              onChangeText={setTelegramInput}
+            />
+
+            <Text style={styles.helperText}>Leave a field empty to remove that group link for members.</Text>
+
+            <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
+              <Pressable onPress={() => setLinksModalTree(null)} style={styles.cancelBtn}>
+                <Text style={{ color: COLORS.navy, fontWeight: '700' }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleSaveGroupLinks()}
+                style={styles.saveBtn}
+                disabled={savingLinks}
+              >
+                <Text style={{ color: COLORS.navy, fontWeight: '800' }}>
+                  {savingLinks ? 'Saving…' : 'Save Links'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.bgCream },
-  scroll: { padding: 20, gap: 14, paddingBottom: 34 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  eyebrow: { color: COLORS.goldDark, fontSize: 11, fontWeight: '800', letterSpacing: 1.3 },
-  greeting: { color: COLORS.navy, fontFamily: 'serif', fontSize: 24, fontWeight: '700', marginTop: 2 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bellBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    justifyContent: 'center',
+  topbar: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  bellIcon: { fontSize: 18 },
-  badge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: COLORS.danger,
-    borderRadius: 99,
-    minWidth: 18,
-    height: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  eyebrow: { color: COLORS.goldDark, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
+  greeting: { color: COLORS.navy, fontFamily: 'serif', fontSize: 18, fontWeight: '700' },
+  scroll: { padding: 18, gap: 14, paddingBottom: 34 },
   langStrip: { flexDirection: 'row', gap: 8 },
   langBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#fff' },
   langBtnActive: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
   langText: { fontSize: 12, fontWeight: '700', color: COLORS.navy },
   langTextActive: { color: COLORS.gold },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   sectionTitle: { color: COLORS.navy, fontSize: 17, fontWeight: '800' },
   addBtn: { backgroundColor: COLORS.gold, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 8 },
   addBtnText: { color: COLORS.navy, fontSize: 13, fontWeight: '800' },
@@ -290,14 +390,52 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 6,
+    gap: 10,
   },
   treeCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   treeName: { color: COLORS.navy, fontFamily: 'serif', fontSize: 19, fontWeight: '700', flex: 1 },
   rolePill: { backgroundColor: COLORS.bgGoldPill, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99 },
   roleText: { color: COLORS.goldDark, fontSize: 11, fontWeight: '800' },
   treeDesc: { color: COLORS.textMuted, fontSize: 13 },
-  treeMeta: { color: COLORS.navy, fontSize: 12.5, fontWeight: '700', marginTop: 4 },
+  treeMeta: { color: '#0284C7', fontSize: 12.5, fontWeight: '800', marginTop: 2 },
+  groupBox: {
+    borderTopWidth: 1,
+    borderColor: '#F1F5F9',
+    paddingTop: 10,
+  },
+  groupRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center',
+  },
+  waJoinBtn: {
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  waJoinText: { color: '#15803D', fontSize: 12, fontWeight: '800' },
+  tgJoinBtn: {
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#7DD3FC',
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  tgJoinText: { color: '#0369A1', fontSize: 12, fontWeight: '800' },
+  editLinksBtn: {
+    backgroundColor: COLORS.bgSoft,
+    borderWidth: 1,
+    borderColor: '#D6CBB8',
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  editLinksText: { color: COLORS.navy, fontSize: 11.5, fontWeight: '800' },
   emptyCard: { backgroundColor: '#fff', borderRadius: 18, padding: 20, borderWidth: 1, borderColor: COLORS.border },
   emptyTitle: { color: COLORS.navy, fontSize: 16, fontWeight: '800' },
   emptySub: { color: COLORS.textMuted, fontSize: 13, marginTop: 4 },
@@ -309,18 +447,13 @@ const styles = StyleSheet.create({
   checkBtnText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
   installBtn: { backgroundColor: COLORS.gold, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99 },
   installBtnText: { color: COLORS.navy, fontSize: 12.5, fontWeight: '800' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(20,34,61,0.5)', justifyContent: 'flex-end' },
-  modalSheet: { maxHeight: '80%', backgroundColor: COLORS.bgCream, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  modalHeader: { backgroundColor: COLORS.navy, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  modalTitle: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  markReadText: { color: COLORS.gold, fontSize: 13, fontWeight: '700' },
-  notifCard: { backgroundColor: '#fff', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border },
-  notifUnread: { borderColor: COLORS.gold, backgroundColor: COLORS.bgGoldPill },
-  notifTitle: { color: COLORS.navy, fontWeight: '800', fontSize: 14 },
-  notifBody: { color: COLORS.textMuted, fontSize: 13, marginTop: 2 },
   centerBackdrop: { flex: 1, backgroundColor: 'rgba(20,34,61,0.5)', justifyContent: 'center', padding: 20 },
   centerModal: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10 },
   modalDarkTitle: { color: COLORS.navy, fontSize: 18, fontWeight: '800' },
+  modalSub: { color: COLORS.textMuted, fontSize: 13, fontWeight: '700' },
+  fieldLabel: { color: COLORS.goldDark, fontSize: 11, fontWeight: '800', letterSpacing: 0.5, marginTop: 2 },
+  helperText: { color: COLORS.textMuted, fontSize: 11.5 },
+  linksError: { color: COLORS.danger, fontSize: 12.5, fontWeight: '700' },
   input: { borderWidth: 1, borderColor: '#D6CBB8', borderRadius: 12, padding: 11, fontSize: 14, color: COLORS.navy },
   cancelBtn: { paddingHorizontal: 14, paddingVertical: 10 },
   saveBtn: { backgroundColor: COLORS.gold, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 99 },

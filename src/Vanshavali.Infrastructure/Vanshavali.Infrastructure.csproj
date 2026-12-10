@@ -20,6 +20,7 @@
     <EmbeddedResource Include="..\..\database\add-member-approvals.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-approvals.sql" />
     <EmbeddedResource Include="..\..\database\add-member-attachments.sql" LogicalName="Vanshavali.Infrastructure.Database.add-member-attachments.sql" />
     <EmbeddedResource Include="..\..\database\add-notifications-and-selfservice.sql" LogicalName="Vanshavali.Infrastructure.Database.add-notifications-and-selfservice.sql" />
+    <EmbeddedResource Include="..\..\database\add-tree-community-links.sql" LogicalName="Vanshavali.Infrastructure.Database.add-tree-community-links.sql" />
   </ItemGroup>
 
   <PropertyGroup>

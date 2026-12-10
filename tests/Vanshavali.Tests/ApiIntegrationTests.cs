@@ -52,6 +52,7 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestFactory>, IAsyncL
         foreach (var treeId in _createdTreeIds)
         {
             await ExecAsync(cn, """
+                DELETE FROM dbo.TreeCommunityLinks WHERE TreeId = @Id;
                 DELETE FROM dbo.UserNotifications WHERE TreeId = @Id;
                 DELETE FROM dbo.MemberApprovals WHERE TreeId = @Id;
                 DELETE FROM dbo.MemberAttachments WHERE TreeId = @Id;
@@ -389,6 +390,92 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestFactory>, IAsyncL
 
         var revokedSession = await _client.SendAsync(Authed(HttpMethod.Get, "/api/v1/auth/session", viewerToken));
         Assert.Equal(HttpStatusCode.Unauthorized, revokedSession.StatusCode);
+    }
+
+    [Fact]
+    public async Task CommunityGroupLinks_AdminOnlyCanSaveAndValidateWhatsAppAndTelegramLinks()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var adminUser = $"tadmin_{suffix}";
+        var memberUser = $"tuser_{suffix}";
+        var pass = "TreeLinksTest#2026!";
+
+        var regAdmin = await _client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            username = adminUser,
+            email = $"{adminUser}@example.test",
+            fullName = "Links Admin",
+            password = pass
+        });
+        Assert.Equal(HttpStatusCode.Created, regAdmin.StatusCode);
+        var adminId = (await regAdmin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetInt32();
+        _createdUserIds.Add(adminId);
+
+        var regMember = await _client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            username = memberUser,
+            email = $"{memberUser}@example.test",
+            fullName = "Links Member",
+            password = pass
+        });
+        Assert.Equal(HttpStatusCode.Created, regMember.StatusCode);
+        var memberId = (await regMember.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetInt32();
+        _createdUserIds.Add(memberId);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var connStr = scope.ServiceProvider.GetRequiredService<IConfiguration>().GetConnectionString("VanshavaliDatabase")!;
+            await using var cn = new SqlConnection(connStr);
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand("UPDATE dbo.Users SET Role = N'Admin' WHERE UserId = @Id;", cn);
+            cmd.Parameters.AddWithValue("@Id", adminId);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var adminToken = await LoginAndGetBearerAsync(adminUser, pass);
+        var memberToken = await LoginAndGetBearerAsync(memberUser, pass);
+
+        var createRes = await _client.SendAsync(AuthedJson(HttpMethod.Post, "/api/v1/family-trees", adminToken, new
+        {
+            treeName = $"Group Link Tree {suffix}",
+            description = "Community test",
+            isPublic = false
+        }));
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var treeId = (await createRes.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("data").GetProperty("treeId").GetInt32();
+        _createdTreeIds.Add(treeId);
+
+        // Non-admin receives 403 Forbidden
+        var forbiddenRes = await _client.SendAsync(AuthedJson(
+            HttpMethod.Put,
+            $"/api/v1/family-trees/{treeId}/community-links",
+            memberToken,
+            new { whatsappGroupUrl = "https://chat.whatsapp.com/TestInvite123", telegramGroupUrl = "https://t.me/testfamily" }));
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenRes.StatusCode);
+
+        // Invalid domain receives 400 BadRequest
+        var badRes = await _client.SendAsync(AuthedJson(
+            HttpMethod.Put,
+            $"/api/v1/family-trees/{treeId}/community-links",
+            adminToken,
+            new { whatsappGroupUrl = "https://not-whatsapp.example/join", telegramGroupUrl = "" }));
+        Assert.Equal(HttpStatusCode.BadRequest, badRes.StatusCode);
+
+        // Admin saves valid WhatsApp & Telegram invite links
+        var okRes = await _client.SendAsync(AuthedJson(
+            HttpMethod.Put,
+            $"/api/v1/family-trees/{treeId}/community-links",
+            adminToken,
+            new { whatsappGroupUrl = "https://chat.whatsapp.com/FamilyInvite99", telegramGroupUrl = "https://t.me/+VanshavaliGroup" }));
+        Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+
+        var listRes = await _client.SendAsync(Authed(HttpMethod.Get, "/api/v1/family-trees", adminToken));
+        Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+        var trees = await listRes.Content.ReadFromJsonAsync<JsonElement>();
+        var match = trees.EnumerateArray().First(x => x.GetProperty("treeId").GetInt32() == treeId);
+        Assert.Equal("https://chat.whatsapp.com/FamilyInvite99", match.GetProperty("whatsappGroupUrl").GetString());
+        Assert.Equal("https://t.me/+VanshavaliGroup", match.GetProperty("telegramGroupUrl").GetString());
     }
 
     private async Task<string> LoginAndGetBearerAsync(string username, string password)

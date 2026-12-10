@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 using static Vanshavali.Infrastructure.Persistence.StoredProcedureDatabase;
 
@@ -9,20 +10,32 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
 {
     public sealed record TreeSummary(
         int TreeId, string TreeName, string? Description, int? DefaultRootMemberId,
-        int MemberCount, int MemorialCount, bool CanEdit, bool CanContribute);
+        int MemberCount, int MemorialCount, bool CanEdit, bool CanContribute,
+        [property: JsonPropertyName("whatsappGroupUrl")] string? WhatsAppGroupUrl,
+        [property: JsonPropertyName("telegramGroupUrl")] string? TelegramGroupUrl);
+    public sealed record TreeCommunityLinksDto(
+        int TreeId,
+        [property: JsonPropertyName("whatsappGroupUrl")] string? WhatsAppGroupUrl,
+        [property: JsonPropertyName("telegramGroupUrl")] string? TelegramGroupUrl);
     public sealed record ScopedResult(
         JsonElement? Body, int? Status = null, string? Message = null,
         bool? CanEdit = null, bool? CanContribute = null);
 
+    private static volatile bool _communityLinksTableEnsured;
+
     public async Task<IReadOnlyList<TreeSummary>> ListTreesAsync(int userId, CancellationToken cancellationToken)
     {
+        await using var connection = await database.OpenAsync(cancellationToken);
+        await EnsureCommunityLinksTableAsync(connection, cancellationToken);
         const string sql = """
             SELECT t.TreeId, t.TreeName, t.Description, t.DefaultRootMemberId, counts.MemberCount, counts.MemorialCount,
                 CONVERT(bit, CASE WHEN t.OwnerUserId = u.UserId THEN 1 ELSE 0 END), u.Role,
-                CONVERT(bit, CASE WHEN linked.TreeId = t.TreeId THEN 1 ELSE 0 END)
+                CONVERT(bit, CASE WHEN linked.TreeId = t.TreeId THEN 1 ELSE 0 END),
+                cl.WhatsAppGroupUrl, cl.TelegramGroupUrl
             FROM dbo.FamilyTrees t
             JOIN dbo.Users u ON u.UserId = @UserId AND u.IsActive = 1
             LEFT JOIN dbo.FamilyMembers linked ON linked.MemberId = u.LinkedMemberId AND linked.IsDeleted = 0
+            LEFT JOIN dbo.TreeCommunityLinks cl ON cl.TreeId = t.TreeId
             CROSS APPLY (
                 SELECT COUNT(*) AS MemberCount,
                     COUNT(CASE WHEN m.LifeStatus = N'Deceased' OR memorial.DateOfPassing IS NOT NULL THEN 1 END) AS MemorialCount
@@ -33,7 +46,6 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
             WHERE t.OwnerUserId = u.UserId OR linked.TreeId = t.TreeId OR u.Role = N'Admin'
             ORDER BY t.TreeName, t.TreeId;
             """;
-        await using var connection = await database.OpenAsync(cancellationToken);
         await using var command = Query(connection, null, sql, Number("@UserId", userId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var trees = new List<TreeSummary>();
@@ -42,9 +54,84 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
             var access = new TreeAccess(reader.GetBoolean(6), reader.GetString(7), reader.GetBoolean(8));
             trees.Add(new(reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
                 reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5),
-                access.CanEdit, access.CanContribute));
+                access.CanEdit, access.CanContribute,
+                reader.IsDBNull(9) ? null : reader.GetString(9),
+                reader.IsDBNull(10) ? null : reader.GetString(10)));
         }
         return trees;
+    }
+
+    public async Task<(TreeCommunityLinksDto? Value, int? Status, string? Message)> UpdateTreeCommunityLinksAsync(
+        int userId, int treeId, string? whatsappGroupUrl, string? telegramGroupUrl, CancellationToken cancellationToken)
+    {
+        await using var connection = await database.OpenAsync(cancellationToken);
+        await EnsureCommunityLinksTableAsync(connection, cancellationToken);
+
+        const string roleSql = "SELECT Role FROM dbo.Users WHERE UserId = @UserId AND IsActive = 1;";
+        await using var roleCmd = Query(connection, null, roleSql, Number("@UserId", userId));
+        var roleObj = await roleCmd.ExecuteScalarAsync(cancellationToken);
+        if (roleObj is not string role)
+            return (null, 403, "User account is not active.");
+        if (!string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+            return (null, 403, "Only an Admin user can update family tree group links.");
+
+        const string treeExistsSql = "SELECT 1 FROM dbo.FamilyTrees WHERE TreeId = @TreeId;";
+        await using var treeCmd = Query(connection, null, treeExistsSql, Number("@TreeId", treeId));
+        if (await treeCmd.ExecuteScalarAsync(cancellationToken) is null)
+            return (null, 404, "Family tree not found.");
+
+        if (string.IsNullOrWhiteSpace(whatsappGroupUrl) && string.IsNullOrWhiteSpace(telegramGroupUrl))
+        {
+            const string delSql = "DELETE FROM dbo.TreeCommunityLinks WHERE TreeId = @TreeId;";
+            await using var delCmd = Query(connection, null, delSql, Number("@TreeId", treeId));
+            await delCmd.ExecuteNonQueryAsync(cancellationToken);
+            return (new TreeCommunityLinksDto(treeId, null, null), null, null);
+        }
+
+        const string upsertSql = """
+            IF EXISTS (SELECT 1 FROM dbo.TreeCommunityLinks WHERE TreeId = @TreeId)
+                UPDATE dbo.TreeCommunityLinks
+                SET WhatsAppGroupUrl = @WhatsAppGroupUrl,
+                    TelegramGroupUrl = @TelegramGroupUrl,
+                    UpdatedByUserId = @UserId,
+                    UpdatedAtUtc = SYSUTCDATETIME()
+                WHERE TreeId = @TreeId;
+            ELSE
+                INSERT INTO dbo.TreeCommunityLinks (TreeId, WhatsAppGroupUrl, TelegramGroupUrl, UpdatedByUserId)
+                VALUES (@TreeId, @WhatsAppGroupUrl, @TelegramGroupUrl, @UserId);
+            """;
+        await using var upsertCmd = Query(connection, null, upsertSql,
+            Number("@TreeId", treeId),
+            Number("@UserId", userId),
+            Text("@WhatsAppGroupUrl", 400, whatsappGroupUrl),
+            Text("@TelegramGroupUrl", 400, telegramGroupUrl));
+        await upsertCmd.ExecuteNonQueryAsync(cancellationToken);
+
+        return (new TreeCommunityLinksDto(treeId, whatsappGroupUrl, telegramGroupUrl), null, null);
+    }
+
+    private static async Task EnsureCommunityLinksTableAsync(SqlConnection connection, CancellationToken cancellationToken)
+    {
+        if (_communityLinksTableEnsured) return;
+        const string ddl = """
+            IF OBJECT_ID(N'dbo.TreeCommunityLinks', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.TreeCommunityLinks
+                (
+                    TreeId           INT            NOT NULL,
+                    WhatsAppGroupUrl NVARCHAR(400)  NULL,
+                    TelegramGroupUrl NVARCHAR(400)  NULL,
+                    UpdatedByUserId  INT            NULL,
+                    UpdatedAtUtc     DATETIME2(7)   NOT NULL CONSTRAINT DF_TreeCommunityLinks_Updated DEFAULT (SYSUTCDATETIME()),
+                    CONSTRAINT PK_TreeCommunityLinks PRIMARY KEY (TreeId),
+                    CONSTRAINT FK_TreeCommunityLinks_Tree FOREIGN KEY (TreeId) REFERENCES dbo.FamilyTrees (TreeId) ON DELETE CASCADE,
+                    CONSTRAINT FK_TreeCommunityLinks_User FOREIGN KEY (UpdatedByUserId) REFERENCES dbo.Users (UserId) ON DELETE SET NULL
+                );
+            END;
+            """;
+        await using var cmd = Query(connection, null, ddl);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+        _communityLinksTableEnsured = true;
     }
 
     public async Task<ScopedResult> ExecuteAsync(

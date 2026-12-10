@@ -229,7 +229,7 @@ export function TreeCanvas({
             onPress={onToggleTools}
             accessibilityLabel={t('tools')}
           >
-            <Text style={[styles.toolsBtnText, toolsOpen && styles.toolsBtnTextActive]}>☰ {t('tools')}</Text>
+            <Text style={[styles.toolsBtnText, toolsOpen && styles.toolsBtnTextActive]}>⚙ {t('tools')}</Text>
           </Pressable>
         </View>
       </View>

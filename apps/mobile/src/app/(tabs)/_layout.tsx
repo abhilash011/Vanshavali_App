@@ -1,9 +1,8 @@
 import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
-import { Text } from 'react-native';
+import { AppMenuProvider } from '../../context/AppMenuContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/translations';
-import { COLORS } from '../../theme/tokens';
 
 export default function TabsLayout() {
   const { session, initializing } = useAuth();
@@ -14,52 +13,19 @@ export default function TabsLayout() {
   }
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: COLORS.navy,
-        tabBarInactiveTintColor: '#7C8596',
-        tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: COLORS.border,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="dashboard"
-        options={{
-          title: t('overview'),
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>⌂</Text>,
+    <AppMenuProvider>
+      <Tabs
+        tabBar={() => null}
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: { display: 'none' },
         }}
-      />
-      <Tabs.Screen
-        name="tree"
-        options={{
-          title: t('familyTrees'),
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>⌘</Text>,
-        }}
-      />
-      <Tabs.Screen
-        name="milestones"
-        options={{
-          title: t('milestones'),
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>✦</Text>,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: t('profile'),
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>◉</Text>,
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen name="dashboard" options={{ title: t('overview') }} />
+        <Tabs.Screen name="tree" options={{ title: t('familyTrees') }} />
+        <Tabs.Screen name="milestones" options={{ title: t('milestones') }} />
+        <Tabs.Screen name="profile" options={{ title: t('profile') }} />
+      </Tabs>
+    </AppMenuProvider>
   );
 }

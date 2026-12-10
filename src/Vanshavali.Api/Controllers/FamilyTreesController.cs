@@ -67,6 +67,36 @@ public sealed class FamilyTreesController(
     public Task<IActionResult> SetDefaultRoot(int treeId, int memberId, CancellationToken cancellationToken) =>
         ExecuteTree(treeId, "SET_DEFAULT_ROOT", cancellationToken, memberId: memberId);
 
+    [HttpPut("{treeId:int:min(1)}/community-links")]
+    public async Task<IActionResult> UpdateCommunityLinks(
+        int treeId, TreeCommunityLinksInput input, CancellationToken cancellationToken)
+    {
+        var wa = NormalizeGroupUrl(input.WhatsAppGroupUrl);
+        if (wa is not null && !IsAllowedGroupHost(wa, ["chat.whatsapp.com", "wa.me", "whatsapp.com", "api.whatsapp.com"]))
+            return Invalid("Enter a valid https:// WhatsApp group link (for example, https://chat.whatsapp.com/...).");
+
+        var tg = NormalizeGroupUrl(input.TelegramGroupUrl);
+        if (tg is not null && !IsAllowedGroupHost(tg, ["t.me", "telegram.me", "telegram.dog"]))
+            return Invalid("Enter a valid https:// Telegram group link (for example, https://t.me/...).");
+
+        var (value, status, message) = await store.UpdateTreeCommunityLinksAsync(ActorId, treeId, wa, tg, cancellationToken);
+        return status is { } code ? Problem(statusCode: code, title: message) : Ok(value);
+    }
+
+    private static string? NormalizeGroupUrl(string? raw)
+    {
+        var trimmed = raw?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+    }
+
+    private static bool IsAllowedGroupHost(string url, string[] hosts)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return false;
+        var host = uri.Host.ToLowerInvariant();
+        return hosts.Any(h => host == h || host.EndsWith("." + h, StringComparison.Ordinal));
+    }
+
     [HttpDelete("{treeId:int:min(1)}")]
     public Task<IActionResult> DeleteTree(int treeId, CancellationToken cancellationToken,
         [FromQuery] bool force = false) =>
@@ -569,6 +599,12 @@ public sealed class FamilyTreesController(
         public Guid? SpaceId { get; init; }
         [Range(1, int.MaxValue)] public int? DefaultRootMemberId { get; init; }
         public bool IsPublic { get; init; }
+    }
+
+    public sealed record TreeCommunityLinksInput
+    {
+        [JsonPropertyName("whatsappGroupUrl"), StringLength(400)] public string? WhatsAppGroupUrl { get; init; }
+        [JsonPropertyName("telegramGroupUrl"), StringLength(400)] public string? TelegramGroupUrl { get; init; }
     }
 
     public sealed record MemberInviteInput

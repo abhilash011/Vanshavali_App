@@ -14,6 +14,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MobileCornerAccountMenu } from '../../components/MobileCornerAccountMenu';
+import { AppMenuButton } from '../../context/AppMenuContext';
 import { useAuth } from '../../context/AuthContext';
 import { useAppUpdates } from '../../context/UpdateContext';
 import { LANGUAGE_OPTIONS, useLanguage } from '../../i18n/translations';
@@ -213,8 +215,12 @@ export default function ProfileTabScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View style={styles.topbar}>
+        <AppMenuButton />
+        <Text style={styles.topbarTitle}>{t('profile')}</Text>
+        <MobileCornerAccountMenu />
+      </View>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>My Profile</Text>
 
         {/* Language Picker */}
         <View style={styles.card}>
@@ -358,6 +364,17 @@ export default function ProfileTabScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.bgCream },
+  topbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  topbarTitle: { flex: 1, color: COLORS.navy, fontFamily: 'serif', fontSize: 19, fontWeight: '700' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bgCream },
   scroll: { padding: 18, gap: 14, paddingBottom: 40 },
   heading: { color: COLORS.navy, fontFamily: 'serif', fontSize: 26, fontWeight: '700' },

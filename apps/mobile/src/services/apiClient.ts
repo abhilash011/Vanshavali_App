@@ -278,6 +278,15 @@ export const updateTree = (
 export const deleteTree = (treeId: number, force = false) =>
   apiFetch<unknown>(`/api/v1/family-trees/${treeId}?force=${force ? 'true' : 'false'}`, { method: 'DELETE' });
 
+export const updateTreeCommunityLinks = (
+  treeId: number,
+  payload: { whatsappGroupUrl: string | null; telegramGroupUrl: string | null },
+) =>
+  apiFetch<{ treeId: number; whatsappGroupUrl: string | null; telegramGroupUrl: string | null }>(
+    `/api/v1/family-trees/${treeId}/community-links`,
+    { method: 'PUT', body: payload },
+  );
+
 function normalizeMembers(raw: unknown): FamilyMember[] {
   const arr = Array.isArray(raw)
     ? raw

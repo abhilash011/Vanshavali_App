@@ -120,6 +120,8 @@ export type DashboardTree = {
   defaultRootMemberId: number | null;
   canEdit?: boolean;
   canContribute?: boolean;
+  whatsappGroupUrl?: string | null;
+  telegramGroupUrl?: string | null;
 };
 
 export type MobileSession = {

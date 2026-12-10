@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MobileCornerAccountMenu } from '../../components/MobileCornerAccountMenu';
+import { AppMenuButton } from '../../context/AppMenuContext';
 import { formatDate, isDeceased } from '../../engine/treeEngine';
 import { useLanguage } from '../../i18n/translations';
 import { getTreeMetadata, listTreeMembers, listTrees } from '../../services/apiClient';
@@ -141,12 +143,16 @@ export default function MilestonesAndMapScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View style={styles.topbar}>
+        <AppMenuButton />
+        <Text style={styles.topbarTitle}>{t('milestones')}</Text>
+        <MobileCornerAccountMenu />
+      </View>
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadData(); }} />}
       >
         <Text style={styles.eyebrow}>FAMILY TIMELINE &amp; PLACES</Text>
-        <Text style={styles.heading}>{t('milestones')}</Text>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
           {(['all', 'birthday', 'anniversary', 'memorial'] as const).map((k) => (
@@ -206,6 +212,17 @@ export default function MilestonesAndMapScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.bgCream },
+  topbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  topbarTitle: { flex: 1, color: COLORS.navy, fontFamily: 'serif', fontSize: 19, fontWeight: '700' },
   scroll: { padding: 20, gap: 10, paddingBottom: 34 },
   eyebrow: { color: COLORS.goldDark, fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
   heading: { color: COLORS.navy, fontFamily: 'serif', fontSize: 22, fontWeight: '700' },

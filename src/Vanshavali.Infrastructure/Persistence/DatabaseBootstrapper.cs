@@ -16,6 +16,7 @@ public sealed class DatabaseBootstrapper(string connectionString)
         "Vanshavali.Infrastructure.Database.add-member-approvals.sql",
         "Vanshavali.Infrastructure.Database.add-member-attachments.sql",
         "Vanshavali.Infrastructure.Database.add-notifications-and-selfservice.sql",
+        "Vanshavali.Infrastructure.Database.add-tree-community-links.sql",
     ];
 
     private static readonly Regex BatchSplitter = new(

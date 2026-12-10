@@ -14,6 +14,7 @@ import {
 } from '../../components/TreeExplorerModals';
 import { TreeToolsModal } from '../../components/TreeToolsModal';
 import { useAuth } from '../../context/AuthContext';
+import { AppMenuButton } from '../../context/AppMenuContext';
 import { findTopAncestor, getById, isDeceased } from '../../engine/treeEngine';
 import { useLanguage } from '../../i18n/translations';
 import {
@@ -338,8 +339,9 @@ export default function FamilyTreeTabScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {/* Top Explorer Navigation Bar (Brand + Avatar DDL Menu matching Web) */}
+      {/* Top Explorer Navigation Bar (Menu Drawer Button + Brand + Avatar DDL Menu) */}
       <View style={styles.topbar}>
+        <AppMenuButton />
         <View style={{ flex: 1 }}>
           <Text style={styles.treeTitle} numberOfLines={1}>
             🌳 {activeTree?.treeName || 'Family Tree Explorer'}
