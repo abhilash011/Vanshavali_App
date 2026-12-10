@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<FamilyProcedureStore>();
         services.AddScoped<MemberProfileExtrasStore>();
         services.AddScoped<MemberAttachmentsStore>();
+        services.AddScoped<MatchMakerStore>();
         services.AddScoped<NotificationsStore>();
         services.AddScoped<UserProfileStore>();
         services.AddScoped<GmailSettingsStore>();

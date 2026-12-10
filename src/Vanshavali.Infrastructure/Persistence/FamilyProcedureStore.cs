@@ -203,6 +203,18 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
         }
 
         var scopedUserId = action == "LIST_DELETED_JSON" && access.CanEdit ? (int?)null : userId;
+        if (action == "DELETE" && hardDelete && memberId is { } hardDelId)
+        {
+            const string cleanupMatchSql = """
+                IF OBJECT_ID(N'dbo.MemberMatchInterests', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchInterests WHERE MemberId = @MemberId;
+                IF OBJECT_ID(N'dbo.MemberMatchProfiles', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchProfiles WHERE MemberId = @MemberId;
+                """;
+            await using var cleanupCmd = Query(connection, transaction, cleanupMatchSql, Number("@MemberId", hardDelId));
+            await cleanupCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         var result = await ExecuteJsonAsync(connection, transaction, MembersProcedure, action, cancellationToken,
             Number("@TreeId", treeId), Number("@MemberId", memberId), Text("@SearchQuery", 150, search),
             Text("@JsonPayload", -1, payload), Number("@UserId", scopedUserId), Flag("@HardDelete", hardDelete));
@@ -253,6 +265,18 @@ public sealed class FamilyProcedureStore(StoredProcedureDatabase database)
                 canEdit = access.CanEdit;
                 canContribute = access.CanContribute;
             }
+        }
+
+        if (action == "DELETE_TREE" && treeId is { } delTreeId)
+        {
+            const string cleanupTreeMatchSql = """
+                IF OBJECT_ID(N'dbo.MemberMatchInterests', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchInterests WHERE MemberId IN (SELECT MemberId FROM dbo.FamilyMembers WHERE TreeId = @TreeId);
+                IF OBJECT_ID(N'dbo.MemberMatchProfiles', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchProfiles WHERE TreeId = @TreeId;
+                """;
+            await using var cleanupTreeCmd = Query(connection, transaction, cleanupTreeMatchSql, Number("@TreeId", delTreeId));
+            await cleanupTreeCmd.ExecuteNonQueryAsync(cancellationToken);
         }
 
         var result = await ExecuteJsonAsync(connection, transaction, TreeSpacesProcedure, action, cancellationToken,

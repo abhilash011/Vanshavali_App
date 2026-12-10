@@ -526,13 +526,127 @@ describe('Unified workspace shell across Dashboard, Profile, Match Maker, and Fa
     expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
   });
 
-  it('renders Ananya Joshi profile, shared sidebar menu, notification bell, avatar menu, and interactive controls on Match Maker', async () => {
+  it('renders family tree Unmarried, Divorced, and Widowed members in vertical scroll sections and handles save & interest actions', async () => {
     const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/match-maker') {
+        return jsonResponse({
+          currentUserLinkedMemberId: 1,
+          counts: { all: 3, unmarried: 1, divorced: 1, widowed: 1, saved: 0, interested: 0, mutual: 0, confirmedIntent: 2 },
+          items: [
+            {
+              memberId: 101,
+              treeId: 1,
+              treeName: 'Rao Lineage',
+              name: 'Ananya Joshi',
+              gender: 'female',
+              age: 28,
+              ageVerified: true,
+              dob: '1998-05-12',
+              maritalStatus: 'Unmarried',
+              intentToMarry: true,
+              isSelf: false,
+              canManage: true,
+              occupation: 'Product designer',
+              education: 'M.Des',
+              languages: 'Marathi, English',
+              lookingFor: 'A long-term relationship',
+              aboutMe: 'I’m a product designer who enjoys weekend hikes, books and cooking for friends.',
+              city: 'Pune, Maharashtra',
+              birthplace: 'Pune',
+              bloodGroup: 'O+',
+              phone: null,
+              email: null,
+              isSaved: false,
+              isInterested: false,
+              isMutualMatch: false,
+              photos: [
+                { url: '/match-maker/ananya-main.jpg', alt: 'Ananya photo 1' },
+                { url: '/match-maker/ananya-thumb-2.jpg', alt: 'Ananya photo 2' },
+              ],
+            },
+            {
+              memberId: 102,
+              treeId: 1,
+              treeName: 'Rao Lineage',
+              name: 'Kavya Menon',
+              gender: 'female',
+              age: 34,
+              ageVerified: true,
+              dob: '1992-03-14',
+              maritalStatus: 'Divorced',
+              intentToMarry: true,
+              isSelf: false,
+              canManage: false,
+              occupation: 'Architect',
+              education: 'M.Arch',
+              languages: 'Malayalam, English',
+              lookingFor: 'A thoughtful partner',
+              aboutMe: 'Restoring heritage courtyards.',
+              city: 'Kochi',
+              birthplace: 'Thrissur',
+              bloodGroup: '',
+              phone: null,
+              email: null,
+              isSaved: false,
+              isInterested: false,
+              isMutualMatch: false,
+              photos: [],
+            },
+            {
+              memberId: 103,
+              treeId: 1,
+              treeName: 'Rao Lineage',
+              name: 'Sunita Verma',
+              gender: 'female',
+              age: 37,
+              ageVerified: true,
+              dob: '1989-11-02',
+              maritalStatus: 'Widowed',
+              intentToMarry: null,
+              isSelf: false,
+              canManage: false,
+              occupation: 'Professor',
+              education: 'Ph.D.',
+              languages: 'Hindi, English',
+              lookingFor: 'Companionship and shared values',
+              aboutMe: 'Literature lover and gardener.',
+              city: 'Jaipur',
+              birthplace: 'Udaipur',
+              bloodGroup: '',
+              phone: null,
+              email: null,
+              isSaved: false,
+              isInterested: false,
+              isMutualMatch: false,
+              photos: [],
+            },
+          ],
+          hiddenItems: [],
+        });
+      }
+      if (url === '/api/v1/match-maker/members/101/save' && init?.method === 'POST') {
+        return jsonResponse({ memberId: 101, isSaved: true });
+      }
+      if (url === '/api/v1/match-maker/members/101/interest' && init?.method === 'POST') {
+        return jsonResponse({ memberId: 101, isInterested: true, isMutualMatch: false, phone: null, email: null });
+      }
+      if (url.startsWith('/api/v1/notifications')) {
+        return jsonResponse({ unreadCount: 0, items: [] });
+      }
+      return jsonResponse({}, 404);
+    });
+
     render(
       <LanguageProvider>
         <MatchMakerPage session={adminSession} onNavigate={vi.fn()} onSignedOut={vi.fn()} />
       </LanguageProvider>,
     );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Ananya Joshi, 28/i })).toBeInTheDocument();
+    });
 
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/dashboard');
     expect(screen.getByRole('link', { name: 'Family trees' })).toHaveAttribute('href', '/family-tree');
@@ -544,31 +658,34 @@ describe('Unified workspace shell across Dashboard, Profile, Match Maker, and Fa
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
 
-    expect(screen.getByRole('button', { name: /Back to matches/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Ananya Joshi, 28' })).toBeInTheDocument();
-    expect(screen.getByText('Pune, Maharashtra')).toBeInTheDocument();
-    expect(screen.getByText('Age verified')).toBeInTheDocument();
-    expect(
-      screen.getByText('I’m a product designer who enjoys weekend hikes, books and cooking for friends.'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Product designer')).toBeInTheDocument();
-    expect(screen.getByText('M.Des')).toBeInTheDocument();
-    expect(screen.getByText('Marathi, English')).toBeInTheDocument();
-    expect(screen.getByText('A long-term relationship')).toBeInTheDocument();
-    expect(
-      screen.getByText('Chat opens when interest is mutual. You decide what to share.'),
-    ).toBeInTheDocument();
+    // Sections rendered vertically on All tab
+    expect(screen.getByRole('heading', { name: /Unmarried/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Divorced/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Widowed/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Kavya Menon, 34/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Sunita Verma, 37/i })).toBeInTheDocument();
 
-    const thumb2 = screen.getByRole('button', { name: 'View photo 2' });
-    await user.click(thumb2);
-    expect(thumb2).toHaveAttribute('aria-pressed', 'true');
+    // Gallery photo switching inside the vertical card
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next photo' }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
 
-    const interestBtn = screen.getByRole('button', { name: /Express interest/i });
-    await user.click(interestBtn);
-    expect(screen.getByRole('button', { name: /Interest expressed/i })).toHaveAttribute('aria-pressed', 'true');
+    // Save & Express interest on Ananya
+    const saveBtns = screen.getAllByRole('button', { name: /Save$/i });
+    await user.click(saveBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Saved/i, pressed: true })).toBeInTheDocument();
+    });
 
-    const saveBtn = screen.getByRole('button', { name: /Save profile/i });
-    await user.click(saveBtn);
-    expect(screen.getByRole('button', { name: /Saved profile/i })).toHaveAttribute('aria-pressed', 'true');
+    const interestBtns = screen.getAllByRole('button', { name: /Express interest/i });
+    await user.click(interestBtns[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Interest expressed/i })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    // Switch to Divorced section tab
+    await user.click(screen.getByRole('tab', { name: /Divorced/i }));
+    expect(screen.getByRole('heading', { name: /Kavya Menon, 34/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Ananya Joshi, 28/i })).not.toBeInTheDocument();
   });
 });

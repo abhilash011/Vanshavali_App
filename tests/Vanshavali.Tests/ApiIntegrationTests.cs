@@ -53,6 +53,10 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestFactory>, IAsyncL
         {
             await ExecAsync(cn, """
                 DELETE FROM dbo.TreeCommunityLinks WHERE TreeId = @Id;
+                IF OBJECT_ID(N'dbo.MemberMatchInterests', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchInterests WHERE MemberId IN (SELECT MemberId FROM dbo.FamilyMembers WHERE TreeId = @Id);
+                IF OBJECT_ID(N'dbo.MemberMatchProfiles', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchProfiles WHERE TreeId = @Id;
                 DELETE FROM dbo.UserNotifications WHERE TreeId = @Id;
                 DELETE FROM dbo.MemberApprovals WHERE TreeId = @Id;
                 DELETE FROM dbo.MemberAttachments WHERE TreeId = @Id;
@@ -74,6 +78,10 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestFactory>, IAsyncL
         foreach (var userId in _createdUserIds)
         {
             await ExecAsync(cn, """
+                IF OBJECT_ID(N'dbo.MemberMatchInterests', N'U') IS NOT NULL
+                    DELETE FROM dbo.MemberMatchInterests WHERE UserId = @Id;
+                IF OBJECT_ID(N'dbo.MemberMatchProfiles', N'U') IS NOT NULL
+                    UPDATE dbo.MemberMatchProfiles SET UpdatedByUserId = NULL WHERE UpdatedByUserId = @Id;
                 DELETE FROM dbo.UserNotifications WHERE UserId = @Id;
                 DELETE FROM dbo.MemberApprovals WHERE ApprovedByUserId = @Id;
                 DELETE FROM dbo.UserProfiles WHERE UserId = @Id;
@@ -476,6 +484,169 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestFactory>, IAsyncL
         var match = trees.EnumerateArray().First(x => x.GetProperty("treeId").GetInt32() == treeId);
         Assert.Equal("https://chat.whatsapp.com/FamilyInvite99", match.GetProperty("whatsappGroupUrl").GetString());
         Assert.Equal("https://t.me/+VanshavaliGroup", match.GetProperty("telegramGroupUrl").GetString());
+    }
+
+    [Fact]
+    public async Task MatchMaker_FiltersUnmarriedDivorcedWidowed_ManagesIntentSaveAndInterest()
+    {
+        var unauthRes = await _client.GetAsync("/api/v1/match-maker");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthRes.StatusCode);
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var username = $"mmuser_{suffix}";
+        var pass = "StrongPass123!";
+        var regRes = await _client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            username,
+            email = $"{username}@example.com",
+            password = pass,
+            fullName = "MatchMaker Organizer"
+        });
+        Assert.Equal(HttpStatusCode.Created, regRes.StatusCode);
+        var userId = (await regRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetInt32();
+        _createdUserIds.Add(userId);
+
+        var token = await LoginAndGetBearerAsync(username, pass);
+        var treeRes = await _client.SendAsync(AuthedJson(HttpMethod.Post, "/api/v1/family-trees", token, new
+        {
+            treeName = $"MatchMaker Lineage {suffix}",
+            description = "Eligibility check",
+            isPublic = false
+        }));
+        Assert.Equal(HttpStatusCode.Created, treeRes.StatusCode);
+        var treeId = (await treeRes.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("data").GetProperty("treeId").GetInt32();
+        _createdTreeIds.Add(treeId);
+
+        var unmarriedId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Meera Kulkarni",
+            gender = "female",
+            status = "Living",
+            dob = "1996-05-10",
+            city = "Pune",
+            occupation = "Architect"
+        });
+        var divorcedExId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Vikram Nair",
+            gender = "male",
+            status = "Living",
+            dob = "1991-07-02"
+        });
+        var divorcedId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Kavya Menon",
+            gender = "female",
+            status = "Living",
+            dob = "1992-03-14",
+            pids = new[] { divorcedExId },
+            partnerships = new[]
+            {
+                new { partnerId = divorcedExId, relationshipType = "Divorced", isCurrent = false }
+            }
+        });
+        var deceasedSpouseId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Late Mohan Verma",
+            gender = "male",
+            status = "Deceased",
+            dob = "1986-01-12",
+            dod = "2023-08-19"
+        });
+        var widowedId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Sunita Verma",
+            gender = "female",
+            status = "Living",
+            dob = "1989-11-02",
+            pids = new[] { deceasedSpouseId },
+            partnerships = new[]
+            {
+                new { partnerId = deceasedSpouseId, relationshipType = "Married", isCurrent = true }
+            }
+        });
+        var marriedSpouseId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Rohan Shah",
+            gender = "male",
+            status = "Living",
+            dob = "1990-01-20"
+        });
+        var marriedId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Neha Shah",
+            gender = "female",
+            status = "Living",
+            dob = "1991-09-08",
+            pids = new[] { marriedSpouseId },
+            partnerships = new[]
+            {
+                new { partnerId = marriedSpouseId, relationshipType = "Married", isCurrent = true }
+            }
+        });
+        var minorId = await CreateMemberAsync(token, treeId, new
+        {
+            name = "Aarav Young",
+            gender = "male",
+            status = "Living",
+            dob = "2018-04-01"
+        });
+
+        var feedRes = await _client.SendAsync(Authed(HttpMethod.Get, "/api/v1/match-maker", token));
+        Assert.Equal(HttpStatusCode.OK, feedRes.StatusCode);
+        var feed = await feedRes.Content.ReadFromJsonAsync<JsonElement>();
+        var items = feed.GetProperty("items").EnumerateArray().ToList();
+
+        Assert.Contains(items, x => x.GetProperty("memberId").GetInt32().ToString() == unmarriedId && x.GetProperty("maritalStatus").GetString() == "Unmarried");
+        Assert.Contains(items, x => x.GetProperty("memberId").GetInt32().ToString() == divorcedId && x.GetProperty("maritalStatus").GetString() == "Divorced");
+        Assert.Contains(items, x => x.GetProperty("memberId").GetInt32().ToString() == widowedId && x.GetProperty("maritalStatus").GetString() == "Widowed");
+        Assert.DoesNotContain(items, x => x.GetProperty("memberId").GetInt32().ToString() == deceasedSpouseId);
+        Assert.DoesNotContain(items, x => x.GetProperty("memberId").GetInt32().ToString() == marriedId);
+        Assert.DoesNotContain(items, x => x.GetProperty("memberId").GetInt32().ToString() == marriedSpouseId);
+        Assert.DoesNotContain(items, x => x.GetProperty("memberId").GetInt32().ToString() == minorId);
+
+        // Update marriage intent & details for unmarried member
+        var updateRes = await _client.SendAsync(AuthedJson(HttpMethod.Put, $"/api/v1/match-maker/members/{unmarriedId}", token, new
+        {
+            intentToMarry = true,
+            education = "M.Arch",
+            languages = "Marathi, English",
+            lookingFor = "A kind, family-oriented life partner",
+            aboutMe = "Loves heritage travel and classical music."
+        }));
+        Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
+
+        // Save and express interest
+        var saveRes = await _client.SendAsync(AuthedJson(HttpMethod.Post, $"/api/v1/match-maker/members/{unmarriedId}/save", token, new { saved = true }));
+        Assert.Equal(HttpStatusCode.OK, saveRes.StatusCode);
+
+        var interestRes = await _client.SendAsync(AuthedJson(HttpMethod.Post, $"/api/v1/match-maker/members/{divorcedId}/interest", token, new { interested = true }));
+        Assert.Equal(HttpStatusCode.OK, interestRes.StatusCode);
+
+        // Hide widowed member (intentToMarry = false) and verify it moves to hiddenItems
+        var hideRes = await _client.SendAsync(AuthedJson(HttpMethod.Put, $"/api/v1/match-maker/members/{widowedId}", token, new
+        {
+            intentToMarry = false
+        }));
+        Assert.Equal(HttpStatusCode.OK, hideRes.StatusCode);
+
+        var feedAfterRes = await _client.SendAsync(Authed(HttpMethod.Get, "/api/v1/match-maker", token));
+        Assert.Equal(HttpStatusCode.OK, feedAfterRes.StatusCode);
+        var feedAfter = await feedAfterRes.Content.ReadFromJsonAsync<JsonElement>();
+        var itemsAfter = feedAfter.GetProperty("items").EnumerateArray().ToList();
+        var hiddenAfter = feedAfter.GetProperty("hiddenItems").EnumerateArray().ToList();
+
+        var updatedMeera = itemsAfter.Single(x => x.GetProperty("memberId").GetInt32().ToString() == unmarriedId);
+        Assert.True(updatedMeera.GetProperty("intentToMarry").GetBoolean());
+        Assert.True(updatedMeera.GetProperty("isSaved").GetBoolean());
+        Assert.Equal("M.Arch", updatedMeera.GetProperty("education").GetString());
+
+        var interestedKavya = itemsAfter.Single(x => x.GetProperty("memberId").GetInt32().ToString() == divorcedId);
+        Assert.True(interestedKavya.GetProperty("isInterested").GetBoolean());
+
+        Assert.DoesNotContain(itemsAfter, x => x.GetProperty("memberId").GetInt32().ToString() == widowedId);
+        Assert.Contains(hiddenAfter, x => x.GetProperty("memberId").GetInt32().ToString() == widowedId);
     }
 
     private async Task<string> LoginAndGetBearerAsync(string username, string password)
