@@ -5,6 +5,7 @@ import type { WebSession } from '../auth/webSession';
 import { LanguageProvider } from '../i18n/translations';
 import FamilyTreePage from '../pages/FamilyTreePage';
 import LandingPage from '../pages/LandingPage';
+import MatchMakerPage from '../pages/MatchMakerPage';
 import { FamilyMapModal } from '../pages/family-tree/FamilyMapModal';
 import { ImportMembersModal, MemberFormModal, TrashMembersModal } from '../pages/family-tree/FamilyTreeOverlays';
 import { MilestonesCalendarModal } from '../pages/family-tree/MilestonesCalendarModal';
@@ -428,5 +429,47 @@ describe('LandingPage footer mobile APK and iOS download links', () => {
     await waitFor(() => {
       expect(screen.getByText('v1.2.0')).toBeInTheDocument();
     });
+  });
+});
+
+describe('MatchMakerPage matrimonial profile screen', () => {
+  it('renders Ananya Joshi profile, navigation highlights, photo thumbnails, and interactive interest/save controls', async () => {
+    const user = userEvent.setup();
+    render(<MatchMakerPage onNavigate={vi.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Family Tree' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Community' })).toBeInTheDocument();
+    const mmLink = screen.getByRole('link', { name: 'Match Maker' });
+    expect(mmLink).toHaveClass('is-active');
+    expect(mmLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'My profile' })).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: /Back to matches/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ananya Joshi, 28' })).toBeInTheDocument();
+    expect(screen.getByText('Pune, Maharashtra')).toBeInTheDocument();
+    expect(screen.getByText('Age verified')).toBeInTheDocument();
+    expect(
+      screen.getByText('I’m a product designer who enjoys weekend hikes, books and cooking for friends.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Product designer')).toBeInTheDocument();
+    expect(screen.getByText('M.Des')).toBeInTheDocument();
+    expect(screen.getByText('Marathi, English')).toBeInTheDocument();
+    expect(screen.getByText('A long-term relationship')).toBeInTheDocument();
+    expect(
+      screen.getByText('Chat opens when interest is mutual. You decide what to share.'),
+    ).toBeInTheDocument();
+
+    const thumb2 = screen.getByRole('button', { name: 'View photo 2' });
+    await user.click(thumb2);
+    expect(thumb2).toHaveAttribute('aria-pressed', 'true');
+
+    const interestBtn = screen.getByRole('button', { name: /Express interest/i });
+    await user.click(interestBtn);
+    expect(screen.getByRole('button', { name: /Interest expressed/i })).toHaveAttribute('aria-pressed', 'true');
+
+    const saveBtn = screen.getByRole('button', { name: /Save profile/i });
+    await user.click(saveBtn);
+    expect(screen.getByRole('button', { name: /Saved profile/i })).toHaveAttribute('aria-pressed', 'true');
   });
 });

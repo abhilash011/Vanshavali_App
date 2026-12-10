@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage';
 import FamilyTreePage from './pages/FamilyTreePage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
+import MatchMakerPage from './pages/MatchMakerPage';
 import RegisterPage from './pages/RegisterPage';
 import { invalidateDashboardTreesCache } from './pages/dashboardData';
 import { invalidateTreeMembersCache } from './pages/family-tree/familyTreeApi';
@@ -20,6 +21,7 @@ function resolveRoute({ pathname, hash }: Pick<Location, 'pathname' | 'hash'>): 
     return hash === '#dashboard-profile' || hash === '#dashboard-account' ? '/profile' : '/dashboard';
   }
   if (normalized === '/family-tree' || normalized === '/family-trees') return '/family-tree';
+  if (normalized === '/match-maker' || normalized === '/matchmaker') return '/match-maker';
   return '/';
 }
 
@@ -34,6 +36,7 @@ const routeTitles: Record<AppRoute, string> = {
   '/profile': 'Profile · Vanshavali',
   '/dashboard': 'Dashboard · Vanshavali',
   '/family-tree': 'Family Tree Explorer · Vanshavali',
+  '/match-maker': 'Match Maker · Vanshavali',
 };
 
 type SessionState =
@@ -164,6 +167,15 @@ export default function App() {
         onNavigate={navigate}
         onRetry={() => setAuth({ status: 'checking' })}
         onSignedOut={handleSignedOut}
+      />
+    );
+  }
+
+  if (route === '/match-maker') {
+    return (
+      <MatchMakerPage
+        session={auth.status === 'signed-in' ? auth.session : null}
+        onNavigate={navigate}
       />
     );
   }

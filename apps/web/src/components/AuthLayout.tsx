@@ -4,7 +4,7 @@ import { ArtworkMasks, art, commitments, logo, staticLogo } from './ArtworkMasks
 import { Icon } from './Icons';
 import type { IconName } from './Icons';
 
-export type AppRoute = '/' | '/login' | '/register' | '/profile' | '/dashboard' | '/family-tree';
+export type AppRoute = '/' | '/login' | '/register' | '/profile' | '/dashboard' | '/family-tree' | '/match-maker';
 
 type AuthLayoutProps = {
   heroTitle: ReactNode;

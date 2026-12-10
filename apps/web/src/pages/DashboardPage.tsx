@@ -266,6 +266,15 @@ function DashboardContent({
             <Icon name="sprout" />{t('familyTrees')}
           </a>
           <a
+            href="/match-maker"
+            onClick={(event) => {
+              event.preventDefault();
+              onNavigate('/match-maker');
+            }}
+          >
+            <Icon name="users" />Match Maker
+          </a>
+          <a
             href="/profile"
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
