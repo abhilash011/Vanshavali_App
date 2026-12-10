@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { signOut } from '../auth/webSession';
 import type { WebSession } from '../auth/webSession';
-import { staticLogo } from '../components/ArtworkMasks';
+import { AppShell } from '../components/AppShell';
 import type { AppRoute } from '../components/AuthLayout';
+import { useLanguage } from '../i18n/translations';
 import './match-maker.css';
 
 type MatchMakerProfile = {
@@ -53,9 +55,11 @@ const MATCH_PROFILES: readonly MatchMakerProfile[] = [
 type MatchMakerPageProps = {
   session?: WebSession | null;
   onNavigate: (route: AppRoute | string) => void;
+  onSignedOut?: () => void;
 };
 
-export default function MatchMakerPage({ session, onNavigate }: MatchMakerPageProps) {
+export default function MatchMakerPage({ session = null, onNavigate, onSignedOut }: MatchMakerPageProps) {
+  const { t } = useLanguage();
   const [view, setView] = useState<'profile' | 'list'>('profile');
   const [activeProfileId, setActiveProfileId] = useState<string>(MATCH_PROFILES[0].id);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -63,6 +67,7 @@ export default function MatchMakerPage({ session, onNavigate }: MatchMakerPagePr
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const profile = MATCH_PROFILES.find((p) => p.id === activeProfileId) ?? MATCH_PROFILES[0];
   const activePhotoObj = profile.photos[activePhotoIndex] ?? profile.photos[0];
@@ -70,75 +75,29 @@ export default function MatchMakerPage({ session, onNavigate }: MatchMakerPagePr
   const expressed = Boolean(expressedIds[profile.id]);
   const saved = Boolean(savedIds[profile.id]);
 
-  function handleNavClick(event: React.MouseEvent<HTMLAnchorElement>, route: AppRoute | string) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    onNavigate(route);
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await signOut();
+      if (onSignedOut) onSignedOut();
+      else onNavigate('/login');
+    } catch {
+      setSigningOut(false);
+      setStatusNotice('Could not sign out. Try again.');
+    }
   }
 
   return (
-    <div className="mm-page">
-      <header className="mm-topbar">
-        <div className="mm-topbar-inner">
-          <a className="mm-brand" href="/" onClick={(e) => handleNavClick(e, '/')}>
-            <img src={staticLogo} alt="" width="40" height="40" />
-            <span>Vanshavali</span>
-          </a>
-
-          <nav className="mm-nav" aria-label="Primary navigation">
-            <a
-              className="mm-nav-link"
-              href="/dashboard"
-              onClick={(e) => handleNavClick(e, '/dashboard')}
-            >
-              Overview
-            </a>
-            <a
-              className="mm-nav-link"
-              href="/family-tree"
-              onClick={(e) => handleNavClick(e, '/family-tree')}
-            >
-              Family Tree
-            </a>
-            <a
-              className="mm-nav-link"
-              href="/dashboard"
-              onClick={(e) => {
-                e.preventDefault();
-                setStatusNotice('Community circle updates open from Overview and Family Tree.');
-                onNavigate('/dashboard');
-              }}
-            >
-              Community
-            </a>
-            <a
-              className="mm-nav-link is-active"
-              href="/match-maker"
-              aria-current="page"
-              onClick={(e) => {
-                e.preventDefault();
-                setView('profile');
-              }}
-            >
-              Match Maker
-            </a>
-          </nav>
-
-          <a
-            className="mm-profile-link"
-            href={session ? '/profile' : '/login?next=%2Fprofile'}
-            onClick={(e) => handleNavClick(e, session ? '/profile' : '/login?next=%2Fprofile')}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" strokeLinecap="round" />
-            </svg>
-            <span>My profile</span>
-          </a>
-        </div>
-      </header>
-
-      <main className="mm-main">
+    <AppShell
+      activeRoute="/match-maker"
+      title={t('matchMaker')}
+      session={session}
+      onNavigate={onNavigate}
+      onSignOut={handleSignOut}
+      signingOut={signingOut}
+    >
+      <div className="mm-page">
+        <div className="mm-main">
         {view === 'list' ? (
           <>
             <div className="mm-subbar">
@@ -409,7 +368,8 @@ export default function MatchMakerPage({ session, onNavigate }: MatchMakerPagePr
             </div>
           </>
         )}
-      </main>
-    </div>
+        </div>
+      </div>
+    </AppShell>
   );
 }

@@ -1,0 +1,130 @@
+import type { ReactNode } from 'react';
+import type { WebSession } from '../auth/webSession';
+import { useLanguage } from '../i18n/translations';
+import { ArtworkMasks, staticLogo } from './ArtworkMasks';
+import type { AppRoute } from './AuthLayout';
+import { Icon } from './Icons';
+import { UserCornerIdentity } from './UserCornerIdentity';
+import '../pages/dashboard.css';
+
+export type WorkspaceRoute = '/dashboard' | '/family-tree' | '/match-maker' | '/profile';
+
+type AppShellProps = {
+  activeRoute: WorkspaceRoute;
+  title: ReactNode;
+  session: WebSession | null;
+  photoUrl?: string | null;
+  onNavigate: (route: AppRoute | string) => void;
+  onSignOut?: () => void;
+  signingOut?: boolean;
+  canvasLayout?: boolean;
+  shellClassName?: string;
+  bodyClassName?: string;
+  renderMainRaw?: boolean;
+  children: ReactNode;
+};
+
+/** Shared workspace shell with sidebar navigation, topbar header, notifications, and user avatar menu. */
+export function AppShell({
+  activeRoute,
+  title,
+  session,
+  photoUrl,
+  onNavigate,
+  onSignOut,
+  signingOut = false,
+  canvasLayout = false,
+  shellClassName,
+  bodyClassName,
+  renderMainRaw = false,
+  children,
+}: AppShellProps) {
+  const { t } = useLanguage();
+
+  function navigateLink(event: React.MouseEvent<HTMLAnchorElement>, route: AppRoute | string) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(route);
+  }
+
+  const navItems: readonly { route: WorkspaceRoute; label: string; icon: 'shield' | 'sprout' | 'users' | 'user' }[] = [
+    { route: '/dashboard', label: t('overview'), icon: 'shield' },
+    { route: '/family-tree', label: t('familyTrees'), icon: 'sprout' },
+    { route: '/match-maker', label: t('matchMaker'), icon: 'users' },
+    { route: '/profile', label: t('profile'), icon: 'user' },
+  ];
+
+  const shellClasses = [
+    'dashboard-shell',
+    canvasLayout ? 'dashboard-shell--canvas' : '',
+    shellClassName ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const mainClasses = ['dashboard-main', canvasLayout ? 'dashboard-main--canvas' : '']
+    .filter(Boolean)
+    .join(' ');
+
+  const bodyClasses = ['dashboard-body', bodyClassName ?? ''].filter(Boolean).join(' ');
+
+  return (
+    <div className={shellClasses}>
+      <ArtworkMasks />
+      <aside className="dashboard-sidebar">
+        <a className="dashboard-brand" href="/dashboard" onClick={(event) => navigateLink(event, '/dashboard')}>
+          <img src={staticLogo} width="48" height="48" alt="" />
+          <span>Vanshavali</span>
+        </a>
+        <nav className="dashboard-nav" aria-label="Workspace navigation">
+          {navItems.map((item) => {
+            const active = activeRoute === item.route;
+            return (
+              <a
+                key={item.route}
+                href={item.route}
+                aria-current={active ? 'page' : undefined}
+                className={active ? 'is-active' : undefined}
+                onClick={(event) => navigateLink(event, item.route)}
+              >
+                <Icon name={item.icon} />
+                {item.label}
+              </a>
+            );
+          })}
+        </nav>
+        <div className="dashboard-sidebar-footer">
+          <a href="/" onClick={(event) => navigateLink(event, '/')}>
+            <Icon name="next" />
+            {t('visitWebsite')}
+          </a>
+        </div>
+      </aside>
+
+      <div className={mainClasses}>
+        <header className="dashboard-topbar">
+          <span className="dashboard-topbar-title">{title}</span>
+          {session ? (
+            <UserCornerIdentity
+              session={session}
+              photoUrl={photoUrl}
+              onNavigate={onNavigate}
+              onSignOut={onSignOut}
+              signingOut={signingOut}
+            />
+          ) : (
+            <a
+              className="dashboard-text-button"
+              href={`/login?next=${encodeURIComponent(activeRoute)}`}
+              onClick={(event) => navigateLink(event, `/login?next=${encodeURIComponent(activeRoute)}`)}
+            >
+              Sign in
+            </a>
+          )}
+        </header>
+
+        {renderMainRaw ? children : <main className={bodyClasses}>{children}</main>}
+      </div>
+    </div>
+  );
+}

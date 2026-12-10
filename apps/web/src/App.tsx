@@ -26,7 +26,11 @@ function resolveRoute({ pathname, hash }: Pick<Location, 'pathname' | 'hash'>): 
 }
 
 function getSignInDestination(): AppRoute {
-  return new URLSearchParams(window.location.search).get('next') === '/profile' ? '/profile' : '/dashboard';
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (next === '/profile' || next === '/match-maker' || next === '/family-tree' || next === '/dashboard') {
+    return next;
+  }
+  return '/dashboard';
 }
 
 const routeTitles: Record<AppRoute, string> = {
@@ -105,7 +109,16 @@ export default function App() {
   }, [route]);
 
   useEffect(() => {
-    if ((route !== '/profile' && route !== '/dashboard' && route !== '/family-tree' && route !== '/login') || auth.status !== 'checking') return;
+    if (
+      (route !== '/profile' &&
+        route !== '/dashboard' &&
+        route !== '/family-tree' &&
+        route !== '/match-maker' &&
+        route !== '/login') ||
+      auth.status !== 'checking'
+    ) {
+      return;
+    }
 
     const controller = new AbortController();
     async function check() {
@@ -176,6 +189,7 @@ export default function App() {
       <MatchMakerPage
         session={auth.status === 'signed-in' ? auth.session : null}
         onNavigate={navigate}
+        onSignedOut={handleSignedOut}
       />
     );
   }

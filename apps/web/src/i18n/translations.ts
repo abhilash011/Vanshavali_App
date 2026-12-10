@@ -15,6 +15,7 @@ const MESSAGES = {
   en: {
     overview: 'Overview',
     familyTrees: 'Family trees',
+    matchMaker: 'Match Maker',
     profile: 'Profile',
     emailStatus: 'Email status',
     visitWebsite: 'Visit the website',
@@ -52,6 +53,7 @@ const MESSAGES = {
   hi: {
     overview: 'अवलोकन',
     familyTrees: 'वंशावली वृक्ष',
+    matchMaker: 'मैच मेकर',
     profile: 'प्रोफ़ाइल',
     emailStatus: 'ईमेल स्थिति',
     visitWebsite: 'वेबसाइट देखें',
@@ -89,6 +91,7 @@ const MESSAGES = {
   mr: {
     overview: 'आढावा',
     familyTrees: 'वंशावळ वृक्ष',
+    matchMaker: 'मॅच मेकर',
     profile: 'प्रोफाइल',
     emailStatus: 'ईमेल स्थिती',
     visitWebsite: 'वेबसाइट पहा',

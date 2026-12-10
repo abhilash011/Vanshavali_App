@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AuthRequestError } from '../auth/webSession';
+import { AuthRequestError, signOut } from '../auth/webSession';
 import type { WebSession } from '../auth/webSession';
+import { AppShell } from '../components/AppShell';
 import type { AppRoute } from '../components/AuthLayout';
-import { UserCornerIdentity } from '../components/UserCornerIdentity';
 import { useLanguage } from '../i18n/translations';
 import { getCachedDashboardTrees, getDashboardTrees } from './dashboardData';
 import type { DashboardTree } from './dashboardData';
@@ -962,25 +962,30 @@ export default function FamilyTreePage({
       }))
     : localHits;
 
-  return (
-    <div className="ft-page">
-      <header className="ft-topbar">
-        <div className="ft-brand-wrap">
-          <a
-            className="ft-btn"
-            href="/dashboard"
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate('/dashboard');
-            }}
-          >
-            ← Dashboard
-          </a>
-          <div className="ft-brand">🌳 Family Tree Explorer</div>
-        </div>
+  const [signingOut, setSigningOut] = useState(false);
 
-        <UserCornerIdentity compact session={session} onNavigate={onNavigate} />
-      </header>
+  const handleSignOut = useCallback(async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      onSignedOut();
+    } catch {
+      setSigningOut(false);
+    }
+  }, [onSignedOut]);
+
+  return (
+    <AppShell
+      activeRoute="/family-tree"
+      title="🌳 Family Tree Explorer"
+      session={session}
+      onNavigate={onNavigate}
+      onSignOut={handleSignOut}
+      signingOut={signingOut}
+      canvasLayout
+      renderMainRaw
+    >
+      <div className="ft-page">
 
       {actionsDrawerOpen && (
         <div
@@ -1580,6 +1585,7 @@ export default function FamilyTreePage({
           setSelectedId(id);
         }}
       />
-    </div>
+      </div>
+    </AppShell>
   );
 }

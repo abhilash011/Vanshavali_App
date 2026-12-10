@@ -13,9 +13,8 @@
   --mm-serif: Georgia, 'Times New Roman', serif;
   --mm-sans: Arial, Helvetica, sans-serif;
 
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: var(--mm-bg);
+  min-height: auto;
+  background: transparent;
   color: var(--mm-ink);
   font-family: var(--mm-sans);
   display: flex;
@@ -110,7 +109,7 @@
   width: 100%;
   max-width: 1360px;
   margin: 0 auto;
-  padding: clamp(14px, 1.8vw, 22px) clamp(16px, 3vw, 36px) clamp(18px, 2.4vw, 28px);
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -501,13 +500,8 @@
 }
 
 @media (max-width: 720px) {
-  .mm-nav,
-  .mm-profile-link {
-    display: none;
-  }
-
   .mm-main {
-    padding: 14px 16px 128px;
+    padding: 0 0 112px;
   }
 
   .mm-thumbs {

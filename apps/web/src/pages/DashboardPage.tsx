@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { WebSession } from '../auth/webSession';
 import { AuthRequestError, signOut } from '../auth/webSession';
-import { art, ArtworkMasks, staticLogo } from '../components/ArtworkMasks';
+import { art, staticLogo } from '../components/ArtworkMasks';
 import type { AppRoute } from '../components/AuthLayout';
+import { AppShell } from '../components/AppShell';
 import { useLanguage } from '../i18n/translations';
 import { Icon } from '../components/Icons';
 import type { IconName } from '../components/Icons';
-import { UserCornerIdentity } from '../components/UserCornerIdentity';
 import {
   deleteGmailSenderSettings,
   getDashboardTrees,
@@ -247,63 +247,15 @@ function DashboardContent({
   }
 
   return (
-    <div className="dashboard-shell">
-      <ArtworkMasks />
-      <aside className="dashboard-sidebar">
-        <a className="dashboard-brand" href="/dashboard">
-          <img src={staticLogo} width="48" height="48" alt="" />
-          <span>Vanshavali</span>
-        </a>
-        <nav className="dashboard-nav" aria-label="Dashboard navigation">
-          <a href="/dashboard" aria-current="page"><Icon name="shield" />{t('overview')}</a>
-          <a
-            href="/family-tree"
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate('/family-tree');
-            }}
-          >
-            <Icon name="sprout" />{t('familyTrees')}
-          </a>
-          <a
-            href="/match-maker"
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate('/match-maker');
-            }}
-          >
-            <Icon name="users" />Match Maker
-          </a>
-          <a
-            href="/profile"
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              onNavigate('/profile');
-            }}
-          >
-            <Icon name="user" />{t('profile')}
-          </a>
-          {isAdmin && <a href="#dashboard-email"><Icon name="mail" />{t('emailStatus')}</a>}
-        </nav>
-        <div className="dashboard-sidebar-footer">
-          <a href="/"><Icon name="next" />{t('visitWebsite')}</a>
-        </div>
-      </aside>
-
-      <div className="dashboard-main">
-        <header className="dashboard-topbar">
-          <span className="dashboard-topbar-title">{t('dashboard')}</span>
-          <UserCornerIdentity
-            session={session}
-            onNavigate={onNavigate}
-            onSignOut={handleSignOut}
-            signingOut={signingOut}
-          />
-        </header>
-
-        <main className="dashboard-body">
-          {signOutError && <p className="dashboard-action-error" role="alert">Could not sign out. Try again.</p>}
+    <AppShell
+      activeRoute="/dashboard"
+      title={t('dashboard')}
+      session={session}
+      onNavigate={onNavigate}
+      onSignOut={handleSignOut}
+      signingOut={signingOut}
+    >
+      {signOutError && <p className="dashboard-action-error" role="alert">Could not sign out. Try again.</p>}
           <section className="dashboard-welcome" aria-labelledby="dashboard-title">
             <div className="dashboard-welcome-copy">
               <p className="dashboard-eyebrow"><Icon name="sprout" />Your family space</p>
@@ -415,9 +367,7 @@ function DashboardContent({
               </section>
             )}
           </div>
-        </main>
-      </div>
-    </div>
+    </AppShell>
   );
 }
 

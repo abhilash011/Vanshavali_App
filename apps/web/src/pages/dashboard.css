@@ -103,6 +103,8 @@
 .dashboard-main { min-width: 0; }
 
 .dashboard-topbar {
+  position: relative;
+  z-index: 30;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -111,6 +113,20 @@
   padding: 12px var(--dashboard-gutter);
   border-bottom: 1px solid var(--dashboard-line);
   background: #fffdf9;
+}
+
+.dashboard-shell--canvas {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.dashboard-main--canvas {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .dashboard-topbar-title { min-width: 0; }
@@ -523,6 +539,12 @@ a.dashboard-identity-link:hover {
 
 @media (max-width: 880px) {
   .dashboard-shell { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-shell--canvas {
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
   .dashboard-sidebar {
     position: static;
     display: grid;

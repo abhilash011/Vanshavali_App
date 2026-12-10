@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AuthRequestError, signOut } from '../auth/webSession';
 import type { WebSession } from '../auth/webSession';
-import { ArtworkMasks, staticLogo } from '../components/ArtworkMasks';
+import { AppShell } from '../components/AppShell';
 import type { AppRoute } from '../components/AuthLayout';
 import { Icon } from '../components/Icons';
 import { MemberCard } from '../components/MemberCard';
-import { UserCornerIdentity } from '../components/UserCornerIdentity';
 import { useLanguage } from '../i18n/translations';
 import { invalidateDashboardTreesCache } from './dashboardData';
 import { invalidateTreeMembersCache } from './family-tree/familyTreeApi';
@@ -638,39 +637,17 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
   const photoUrl = hasPhoto && photo?.revision === photoRevision ? photo.url : null;
 
   return (
-    <div className="dashboard-shell profile-shell">
-      <ArtworkMasks />
-      <aside className="dashboard-sidebar">
-        <a href="/dashboard" className="dashboard-brand" onClick={(event) => { event.preventDefault(); onNavigate('/dashboard'); }}>
-          <img src={staticLogo} alt="" width="48" height="48" /><span>Vanshavali</span>
-        </a>
-        <nav className="dashboard-nav" aria-label="Member navigation">
-          <a href="/dashboard" onClick={(event) => { event.preventDefault(); onNavigate('/dashboard'); }}>
-            <Icon name="shield" />{t('overview')}
-          </a>
-          <a href="/family-tree" onClick={(event) => { event.preventDefault(); onNavigate('/family-tree'); }}>
-            <Icon name="sprout" />{t('familyTrees')}
-          </a>
-          <a href="/profile" aria-current="page"><Icon name="user" />{t('profile')}</a>
-        </nav>
-        <div className="dashboard-sidebar-footer">
-          <a href="/" onClick={(event) => { event.preventDefault(); onNavigate('/'); }}>{t('visitWebsite')} <Icon name="next" /></a>
-        </div>
-      </aside>
-
-      <main className="dashboard-main">
-        <header className="dashboard-topbar">
-          <div className="dashboard-topbar-title">My profile</div>
-          <UserCornerIdentity
-            session={session}
-            photoUrl={photoUrl}
-            onNavigate={onNavigate}
-            onSignOut={handleSignOut}
-            signingOut={signingOut}
-          />
-        </header>
-
-        <div className="dashboard-body profile-body">
+    <AppShell
+      activeRoute="/profile"
+      title="My profile"
+      session={session}
+      photoUrl={photoUrl}
+      onNavigate={onNavigate}
+      onSignOut={handleSignOut}
+      signingOut={signingOut}
+      shellClassName="profile-shell"
+      bodyClassName="profile-body"
+    >
           <header className="profile-heading">
             <div>
               <h1>Your profile</h1>
@@ -1077,8 +1054,6 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
               {session.role === 'Admin' && profile.role === 'Admin' && <AdminMemberForm onSignedOut={onSignedOut} />}
             </>
           )}
-        </div>
-      </main>
-    </div>
+    </AppShell>
   );
 }

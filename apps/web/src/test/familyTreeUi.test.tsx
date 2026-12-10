@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSession } from '../auth/webSession';
 import { LanguageProvider } from '../i18n/translations';
+import DashboardPage from '../pages/DashboardPage';
 import FamilyTreePage from '../pages/FamilyTreePage';
 import LandingPage from '../pages/LandingPage';
 import MatchMakerPage from '../pages/MatchMakerPage';
+import ProfilePage from '../pages/ProfilePage';
 import { FamilyMapModal } from '../pages/family-tree/FamilyMapModal';
 import { ImportMembersModal, MemberFormModal, TrashMembersModal } from '../pages/family-tree/FamilyTreeOverlays';
 import { MilestonesCalendarModal } from '../pages/family-tree/MilestonesCalendarModal';
@@ -110,13 +112,20 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
     const zoomRow = await waitFor(() => document.querySelector('.ft-left-zoom-row'));
     const topbarControls = await waitFor(() => document.querySelector('.ft-topbar-controls--minimal'));
     const toggleBtn = screen.getByRole('button', { name: /Tools/i });
-    const topbar = document.querySelector('.ft-topbar');
+    const topbar = document.querySelector('.dashboard-topbar');
     const leftDock = document.querySelector('.ft-left-dock');
 
     expect(drawer).toHaveClass('is-open');
     expect(drawer).toHaveAttribute('aria-hidden', 'false');
+    expect(topbar).toBeInTheDocument();
     expect(topbar).not.toContainElement(toggleBtn);
     expect(topbar).not.toContainElement(topbarControls as HTMLElement);
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/dashboard');
+    expect(screen.getByRole('link', { name: 'Family trees' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Match Maker' })).toHaveAttribute('href', '/match-maker');
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
     expect(drawer).toContainElement(topbarControls as HTMLElement);
     expect(drawer).toContainElement(screen.getByPlaceholderText(/Search/i));
     expect(drawer).toContainElement(screen.getByRole('button', { name: /Memorials/i }));
@@ -432,18 +441,108 @@ describe('LandingPage footer mobile APK and iOS download links', () => {
   });
 });
 
-describe('MatchMakerPage matrimonial profile screen', () => {
-  it('renders Ananya Joshi profile, navigation highlights, photo thumbnails, and interactive interest/save controls', async () => {
-    const user = userEvent.setup();
-    render(<MatchMakerPage onNavigate={vi.fn()} />);
+describe('Unified workspace shell across Dashboard, Profile, Match Maker, and Family Tree', () => {
+  const adminSession: WebSession = {
+    userId: 10,
+    username: 'asha',
+    role: 'Admin',
+    linkedMemberId: 1,
+  };
 
-    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Family Tree' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Community' })).toBeInTheDocument();
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/family-trees') || url === '/api/v1/admin/email-settings/gmail') {
+        return jsonResponse(url === '/api/v1/admin/email-settings/gmail' ? { configured: false, senderEmail: null, senderName: null } : []);
+      }
+      if (url.startsWith('/api/v1/notifications')) {
+        return jsonResponse({ unreadCount: 0, items: [] });
+      }
+      if (url.startsWith('/api/v1/profile')) {
+        return jsonResponse(
+          url.endsWith('/photo')
+            ? {}
+            : {
+                userId: 10,
+                username: 'asha',
+                role: 'Admin',
+                fullName: 'Asha Rao',
+                email: 'asha@example.com',
+                phone: '',
+                nickname: '',
+                gender: 'female',
+                birthDate: '',
+                occupation: '',
+                bloodGroup: '',
+                birthplace: '',
+                currentCity: '',
+                notes: '',
+                places: [],
+                hasPhoto: false,
+              },
+          url.endsWith('/photo') ? 404 : 200,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+  });
+
+  it('removes #dashboard-email nav link on Dashboard and shows consistent menu and header on Profile', async () => {
+    const { unmount } = render(
+      <LanguageProvider>
+        <DashboardPage session={adminSession} unavailable={false} onNavigate={vi.fn()} onRetry={vi.fn()} onSignedOut={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Setup required/i)).toBeInTheDocument();
+    });
+
+    const overviewLink = screen.getByRole('link', { name: 'Overview' });
+    expect(overviewLink).toHaveAttribute('href', '/dashboard');
+    expect(overviewLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Match Maker' })).toHaveAttribute('href', '/match-maker');
+    expect(document.querySelector('a[href="#dashboard-email"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
+
+    unmount();
+
+    render(
+      <LanguageProvider>
+        <ProfilePage session={adminSession} onNavigate={vi.fn()} onSignedOut={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Personal & Family Details/i })).toBeInTheDocument();
+    });
+
+    const profileLink = screen.getByRole('link', { name: 'Profile' });
+    expect(profileLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Match Maker' })).toHaveAttribute('href', '/match-maker');
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
+  });
+
+  it('renders Ananya Joshi profile, shared sidebar menu, notification bell, avatar menu, and interactive controls on Match Maker', async () => {
+    const user = userEvent.setup();
+    render(
+      <LanguageProvider>
+        <MatchMakerPage session={adminSession} onNavigate={vi.fn()} onSignedOut={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/dashboard');
+    expect(screen.getByRole('link', { name: 'Family trees' })).toHaveAttribute('href', '/family-tree');
     const mmLink = screen.getByRole('link', { name: 'Match Maker' });
     expect(mmLink).toHaveClass('is-active');
     expect(mmLink).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'My profile' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
+    expect(document.querySelector('a[href="#dashboard-email"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: /Back to matches/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ananya Joshi, 28' })).toBeInTheDocument();
