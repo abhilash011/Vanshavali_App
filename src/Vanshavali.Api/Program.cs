@@ -93,8 +93,30 @@ if (!builder.Configuration.GetValue("Hosting:DisableHttpsRedirection", false))
     app.UseHttpsRedirection();
 }
 
+static void SetHtmlNoCacheHeaders(HttpContext context)
+{
+    context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+    context.Response.Headers.Pragma = "no-cache";
+    context.Response.Headers.Expires = "0";
+}
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        var path = ctx.Context.Request.Path.Value ?? string.Empty;
+        if (ctx.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        {
+            SetHtmlNoCacheHeaders(ctx.Context);
+        }
+        else if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+    }
+});
 
 var mobileUpdatesRoot = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "mobile-updates");
 Directory.CreateDirectory(mobileUpdatesRoot);
@@ -132,7 +154,10 @@ app.MapControllers();
 
 if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? string.Empty, "index.html")))
 {
-    app.MapFallbackToFile("index.html");
+    app.MapFallbackToFile("index.html", new StaticFileOptions
+    {
+        OnPrepareResponse = ctx => SetHtmlNoCacheHeaders(ctx.Context)
+    });
 }
 
 app.Run();

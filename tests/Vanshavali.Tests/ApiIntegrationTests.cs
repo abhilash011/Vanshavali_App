@@ -112,6 +112,11 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestFactory>, IAsyncL
         var logoRes = await _client.GetAsync("/landing-art/logo-still.png");
         Assert.Equal(HttpStatusCode.OK, logoRes.StatusCode);
         Assert.Equal("image/png", logoRes.Content.Headers.ContentType?.MediaType);
+
+        var dashHtmlRes = await _client.GetAsync("/dashboard");
+        Assert.Equal(HttpStatusCode.OK, dashHtmlRes.StatusCode);
+        Assert.True(dashHtmlRes.Headers.CacheControl?.NoStore ?? false);
+        Assert.True(dashHtmlRes.Headers.CacheControl?.NoCache ?? false);
     }
 
     [Theory]

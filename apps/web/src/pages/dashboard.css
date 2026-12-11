@@ -157,15 +157,15 @@
 }
 
 .dashboard-menu-toggle {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
   display: inline-grid;
   place-items: center;
-  border: 1px solid var(--dashboard-line);
+  border: 1.5px solid #decba6;
   border-radius: 10px;
   background: #ffffff;
-  color: #33403e;
+  color: #111a2a;
   cursor: pointer;
 }
 
