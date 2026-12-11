@@ -328,8 +328,8 @@ describe('ImportMembersModal, TrashMembersModal, FamilyMapModal, MilestonesCalen
       />,
     );
 
-    expect(screen.getByText('✦ Late Harish Verma')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '↺ Restore' }));
+    expect(screen.getByText('Late Harish Verma')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
     expect(onRestore).toHaveBeenCalledWith('42');
 
     await user.click(screen.getByRole('button', { name: 'Delete Forever' }));
@@ -396,13 +396,13 @@ describe('ImportMembersModal, TrashMembersModal, FamilyMapModal, MilestonesCalen
     );
 
     expect(screen.getByText("Neha Rao's Birthday")).toBeInTheDocument();
-    expect(screen.getByText('✦ Late Rajesh Rao Remembrance')).toBeInTheDocument();
+    expect(screen.getByText('Late Rajesh Rao Remembrance')).toBeInTheDocument();
     expect(screen.getByText('Rajesh Rao & Neha Rao')).toBeInTheDocument();
 
     await act(async () => {
       await user.click(screen.getByRole('button', { name: /Memorials/i }));
     });
-    expect(screen.getByText('✦ Late Rajesh Rao Remembrance')).toBeInTheDocument();
+    expect(screen.getByText('Late Rajesh Rao Remembrance')).toBeInTheDocument();
     expect(screen.queryByText("Neha Rao's Birthday")).not.toBeInTheDocument();
   });
 });
@@ -488,7 +488,9 @@ describe('Unified workspace shell across Dashboard, Profile, Match Maker, and Fa
     });
   });
 
-  it('removes #dashboard-email nav link on Dashboard and shows consistent menu and header on Profile', async () => {
+  it('removes #dashboard-email nav link on Dashboard and toggles hamburger menu to show logo image only when hidden', async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
     const { unmount } = render(
       <LanguageProvider>
         <DashboardPage session={adminSession} unavailable={false} onNavigate={vi.fn()} onRetry={vi.fn()} onSignedOut={vi.fn()} />
@@ -506,6 +508,26 @@ describe('Unified workspace shell across Dashboard, Profile, Match Maker, and Fa
     expect(document.querySelector('a[href="#dashboard-email"]')).toBeNull();
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /asha account menu/i })).toBeInTheDocument();
+
+    const shell = document.querySelector('.dashboard-shell') as HTMLElement;
+    const brandImg = document.querySelector('.dashboard-brand img') as HTMLImageElement;
+    expect(brandImg).toHaveAttribute('width', '48');
+    expect(brandImg).toHaveAttribute('height', '48');
+    expect(screen.getByText('Vanshavali')).toBeInTheDocument();
+
+    const hideMenuBtn = screen.getByRole('button', { name: 'Hide menu' });
+    expect(hideMenuBtn).toHaveAttribute('aria-expanded', 'true');
+    await user.click(hideMenuBtn);
+
+    expect(shell).toHaveClass('is-sidebar-hidden');
+    expect(document.querySelector('.dashboard-brand img')).toBeInTheDocument();
+    expect(screen.queryByText('Vanshavali')).toBeNull();
+    const showMenuBtn = screen.getByRole('button', { name: 'Show menu' });
+    expect(showMenuBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(showMenuBtn);
+    expect(shell).not.toHaveClass('is-sidebar-hidden');
+    expect(screen.getByText('Vanshavali')).toBeInTheDocument();
 
     unmount();
 
