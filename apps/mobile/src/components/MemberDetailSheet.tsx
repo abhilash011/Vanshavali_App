@@ -231,18 +231,30 @@ export function MemberDetailSheet({
     }
   }
 
+  const inviteMessage = invitation?.referNo
+    ? [
+        'Hi! I’m inviting you to join our family tree on *Vanshavali*. Here’s how to get started.',
+        '',
+        '*1. Create your account*',
+        `Open your invitation and fill in the registration form. Enter an email address you can access and choose a password. If the form asks for a referral code, use *${invitation.referNo.trim().toUpperCase()}*. Verify your email if prompted.`,
+        '',
+        registerUrl,
+        '',
+        '*2. Sign in and open our tree*',
+        'Sign in with the email and password you just set. Tap *Family Tree* in the menu and select our family tree if you see more than one.',
+        '',
+        '*3. Add relatives and link them*',
+        'Search for the relative first to see if they’re already in the tree. If they’re new, tap *Add Member*, enter their name and any details you know, and use the relationship fields to connect them to the right person. For example, when adding a child, select their existing parent in the child’s record. Tap *Save Member* and check that they appear on the correct branch.',
+        '',
+        'If you get stuck, reply here and I’ll help. Please keep your password private.',
+      ].join('\n')
+    : '';
+
   function openWhatsAppInvite() {
     if (!member || !invitation?.referNo) return;
-    const msg = [
-      `Hello ${member.name},`,
-      'You are invited to create your Vanshavali family account.',
-      `Reference No (ReferNo): ${invitation.referNo.trim().toUpperCase()}`,
-      'Open this link to load your profile and set your username & password:',
-      registerUrl,
-    ].join('\n');
     const digits = (member.phone ?? '').trim().startsWith('+') ? member.phone.replace(/\D/g, '') : '';
     const base = digits.length >= 10 ? `https://wa.me/${digits}` : 'https://wa.me/';
-    void Linking.openURL(`${base}?text=${encodeURIComponent(msg)}`);
+    void Linking.openURL(`${base}?text=${encodeURIComponent(inviteMessage)}`);
   }
 
   return (
@@ -449,11 +461,11 @@ export function MemberDetailSheet({
                     style={styles.smallBtn}
                     onPress={() =>
                       void Share.share({
-                        message: `Join our Vanshavali family tree using ReferNo: ${invitation.referNo}\n${registerUrl}`,
+                        message: inviteMessage,
                       })
                     }
                   >
-                    <Text style={styles.smallBtnText}>Share Invite Link</Text>
+                    <Text style={styles.smallBtnText}>Share / Copy Invite</Text>
                   </Pressable>
                   <Pressable style={styles.waBtn} onPress={openWhatsAppInvite}>
                     <Text style={styles.waBtnText}>WhatsApp</Text>

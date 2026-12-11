@@ -633,20 +633,33 @@ export function buildInviteRegisterUrl(referNo: string, email?: string | null): 
   return `${window.location.origin}/register?${params.toString()}`;
 }
 
+export function buildMemberInviteMessage(referNo: string, registerUrl: string): string {
+  const cleanReferNo = referNo.trim().toUpperCase();
+  return [
+    'Hi! I’m inviting you to join our family tree on *Vanshavali*. Here’s how to get started.',
+    '',
+    '*1. Create your account*',
+    `Open your invitation and fill in the registration form. Enter an email address you can access and choose a password. If the form asks for a referral code, use *${cleanReferNo}*. Verify your email if prompted.`,
+    '',
+    registerUrl,
+    '',
+    '*2. Sign in and open our tree*',
+    'Sign in with the email and password you just set. Tap *Family Tree* in the menu and select our family tree if you see more than one.',
+    '',
+    '*3. Add relatives and link them*',
+    'Search for the relative first to see if they’re already in the tree. If they’re new, tap *Add Member*, enter their name and any details you know, and use the relationship fields to connect them to the right person. For example, when adding a child, select their existing parent in the child’s record. Tap *Save Member* and check that they appear on the correct branch.',
+    '',
+    'If you get stuck, reply here and I’ll help. Please keep your password private.',
+  ].join('\n');
+}
+
 export function buildWhatsAppInviteUrl(
-  memberName: string,
+  _memberName: string,
   referNo: string,
   registerUrl: string,
   phone?: string | null,
 ): string {
-  const cleanReferNo = referNo.trim().toUpperCase();
-  const message = [
-    `Hello ${memberName.trim() || 'there'},`,
-    'You are invited to create your Vanshavali family account.',
-    `Reference No (ReferNo): ${cleanReferNo}`,
-    'Open this link to load your profile and set your username & password:',
-    registerUrl,
-  ].join('\n');
+  const message = buildMemberInviteMessage(referNo, registerUrl);
 
   const rawPhone = (phone ?? '').trim();
   const intlDigits = rawPhone.startsWith('+') ? rawPhone.replace(/\D/g, '') : '';

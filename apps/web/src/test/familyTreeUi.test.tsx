@@ -9,7 +9,7 @@ import LandingPage from '../pages/LandingPage';
 import MatchMakerPage from '../pages/MatchMakerPage';
 import ProfilePage from '../pages/ProfilePage';
 import { FamilyMapModal } from '../pages/family-tree/FamilyMapModal';
-import { ImportMembersModal, MemberFormModal, TrashMembersModal } from '../pages/family-tree/FamilyTreeOverlays';
+import { ImportMembersModal, InviteShareActions, MemberFormModal, TrashMembersModal } from '../pages/family-tree/FamilyTreeOverlays';
 import { MilestonesCalendarModal } from '../pages/family-tree/MilestonesCalendarModal';
 import type { FamilyMember } from '../pages/family-tree/types';
 
@@ -756,5 +756,30 @@ describe('Unified workspace shell across Dashboard, Profile, Match Maker, and Fa
     await user.click(screen.getByRole('tab', { name: /Divorced/i }));
     expect(screen.getByRole('heading', { name: /Kavya Menon, 34/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Ananya Joshi, 28/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('InviteShareActions member onboarding message', () => {
+  it('copies the full onboarding invitation message with ReferNo and registration URL', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    render(<InviteShareActions referNo="VSH-4037-A4LW" memberName="Rohan" />);
+
+    await user.click(screen.getByRole('button', { name: /Copy Invite/i }));
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copied = writeText.mock.calls[0][0] as string;
+    expect(copied).toContain('Hi! I’m inviting you to join our family tree on *Vanshavali*. Here’s how to get started.');
+    expect(copied).toContain('*1. Create your account*');
+    expect(copied).toContain('use *VSH-4037-A4LW*');
+    expect(copied).toContain('/register?referno=VSH-4037-A4LW');
+    expect(copied).toContain('*2. Sign in and open our tree*');
+    expect(copied).toContain('*3. Add relatives and link them*');
+    expect(copied).toContain('Please keep your password private.');
+
+    const waLink = screen.getByRole('link', { name: /Send via WhatsApp/i });
+    const href = waLink.getAttribute('href') ?? '';
+    expect(href).toContain(encodeURIComponent('*1. Create your account*'));
+    expect(href).toContain(encodeURIComponent('*VSH-4037-A4LW*'));
   });
 });

@@ -3,7 +3,7 @@
     "name": "Vanshavali",
     "slug": "vanshavali",
     "scheme": "vanshavali",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "runtimeVersion": "1.1.0",
     "orientation": "default",
     "platforms": ["ios", "android"],
@@ -15,7 +15,7 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0,
       "requestHeaders": {
-        "expo-app-version": "1.4.1"
+        "expo-app-version": "1.4.2"
       }
     },
     "splash": {
@@ -25,7 +25,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.vanshavali.app",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Capture family member profile photos and document scans.",
@@ -35,7 +35,7 @@
     },
     "android": {
       "package": "com.vanshavali.app",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": [
         "CAMERA",
         "ACCESS_FINE_LOCATION",

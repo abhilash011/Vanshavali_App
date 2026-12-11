@@ -6,6 +6,7 @@ import { useLanguage } from '../../i18n/translations';
 import type { DashboardTree } from '../dashboardData';
 import {
   buildInviteRegisterUrl,
+  buildMemberInviteMessage,
   buildWhatsAppInviteUrl,
   deleteMemberAttachment,
   fetchMemberAttachments,
@@ -83,6 +84,7 @@ export function InviteShareActions({
   if (!cleanReferNo) return null;
 
   const inviteUrl = buildInviteRegisterUrl(cleanReferNo, email);
+  const inviteMessage = buildMemberInviteMessage(cleanReferNo, inviteUrl);
   const whatsappUrl = buildWhatsAppInviteUrl(memberName, cleanReferNo, inviteUrl, phone);
 
   function copyValue(text: string, kind: 'refer' | 'link') {
@@ -120,8 +122,8 @@ export function InviteShareActions({
         <button className="ft-btn" type="button" onClick={() => copyValue(cleanReferNo, 'refer')}>
           <Icon name={copiedKind === 'refer' ? 'check' : 'copy'} size={15} /> {copiedKind === 'refer' ? 'ReferNo Copied' : 'Copy ReferNo'}
         </button>
-        <button className="ft-btn" type="button" onClick={() => copyValue(inviteUrl, 'link')}>
-          <Icon name={copiedKind === 'link' ? 'check' : 'link'} size={15} /> {copiedKind === 'link' ? 'Link Copied' : 'Copy Invite Link'}
+        <button className="ft-btn" type="button" onClick={() => copyValue(inviteMessage, 'link')}>
+          <Icon name={copiedKind === 'link' ? 'check' : 'link'} size={15} /> {copiedKind === 'link' ? 'Invite Copied' : 'Copy Invite'}
         </button>
         <a
           className="ft-btn ft-btn-whatsapp"
