@@ -1,3 +1,4 @@
+import { IconLabel } from '../../components/AppIcon';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -109,7 +110,7 @@ export default function MilestonesAndMapScreen() {
           out.push({
             uid: `mem-${m.id}`,
             kind: 'memorial',
-            title: `✦ Late ${m.name} Remembrance`,
+            title: `Late ${m.name} Remembrance`,
             subtitle: `Passed ${formatDate(m.dod)}`,
             daysUntil: occ.daysUntil,
             yearsLabel: `${occ.yearsCount} yr memorial`,
@@ -157,9 +158,13 @@ export default function MilestonesAndMapScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
           {(['all', 'birthday', 'anniversary', 'memorial'] as const).map((k) => (
             <Pressable key={k} style={[styles.chip, filter === k && styles.chipActive]} onPress={() => setFilter(k)}>
-              <Text style={[styles.chipText, filter === k && styles.chipTextActive]}>
-                {k === 'all' ? `All (${events.length})` : k === 'birthday' ? '🎂 Birthdays' : k === 'anniversary' ? '♥ Anniversaries' : '✦ Memorials'}
-              </Text>
+              <IconLabel
+                icon={k === 'anniversary' ? 'heart' : k === 'memorial' ? 'sparkles' : 'calendar'}
+                size={14}
+                textStyle={[styles.chipText, filter === k && styles.chipTextActive]}
+              >
+                {k === 'all' ? `All (${events.length})` : k === 'birthday' ? 'Birthdays' : k === 'anniversary' ? 'Anniversaries' : 'Memorials'}
+              </IconLabel>
             </Pressable>
           ))}
         </ScrollView>
@@ -196,12 +201,12 @@ export default function MilestonesAndMapScreen() {
               onPress={() => void Linking.openURL(`https://www.google.com/maps?q=${p.latitude},${p.longitude}`)}
             >
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>📍 {p.memberName}</Text>
+                <IconLabel icon="pin" size={16} textStyle={styles.rowTitle}>{p.memberName}</IconLabel>
                 <Text style={styles.rowSub}>
                   {p.placeLabel} {p.notes ? `· ${p.notes}` : ''} ({p.latitude.toFixed(3)}, {p.longitude.toFixed(3)})
                 </Text>
               </View>
-              <Text style={styles.mapLink}>Maps ↗</Text>
+              <IconLabel icon="arrowUpRight" size={14} textStyle={styles.mapLink}>Maps</IconLabel>
             </Pressable>
           ))
         )}

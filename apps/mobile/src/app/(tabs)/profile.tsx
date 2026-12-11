@@ -1,3 +1,4 @@
+import { IconLabel } from '../../components/AppIcon';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
@@ -243,7 +244,7 @@ export default function ProfileTabScreen() {
           <Text style={styles.cardTitle}>Personal &amp; Family Details</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
             <Pressable style={styles.darkBtn} onPress={() => void handleChangePhoto()}>
-              <Text style={styles.darkBtnText}>📷 Upload Photo</Text>
+              <IconLabel icon="camera" size={17} textStyle={styles.darkBtnText}>Upload Photo</IconLabel>
             </Pressable>
             {profile?.hasPhoto && (
               <Pressable style={styles.outlineBtn} onPress={() => void deleteProfilePhoto().then(load)}>
@@ -263,7 +264,7 @@ export default function ProfileTabScreen() {
               <View style={styles.rowBetween}>
                 <Text style={styles.subLabel}>Saved GPS Location</Text>
                 <Pressable onPress={() => void handleCaptureGps()}>
-                  <Text style={styles.linkText}>📍 Use GPS</Text>
+                  <IconLabel icon="pin" size={16} textStyle={styles.linkText}>Use GPS</IconLabel>
                 </Pressable>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>

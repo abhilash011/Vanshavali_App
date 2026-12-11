@@ -179,7 +179,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
   const [activeSection, setActiveSection] = useState(() => window.location.hash.slice(1) || 'top');
   const [scrolled, setScrolled] = useState(false);
   const [mobileRelease, setMobileRelease] = useState({
-    latestVersion: '1.4.0',
+    latestVersion: '1.4.1',
     androidDownloadUrl: '/mobile-updates/vanshavali-android.apk',
     iosInstallUrl: '/mobile-updates/vanshavali-ios.html',
   });
@@ -265,7 +265,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
             </a>
             <button className="menu-button" type="button" ref={menuButton} aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen(!menuOpen)}>
-              <span /><span /><span />
+              <Icon name={menuOpen ? 'close' : 'menu'} size={22} />
             </button>
           </div>
         </nav>
@@ -431,7 +431,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
           <div className="footer-bottom">
             <small>© {new Date().getFullYear()} Vanshavali</small>
             <FooterSiteStats />
-            <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+            <a href="#top">Back to top <Icon name="arrowUp" size={14} /></a>
           </div>
         </div>
       </footer>

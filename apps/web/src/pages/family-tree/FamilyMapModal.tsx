@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
+import { Icon } from '../../components/Icons';
 import type { MemberLocationInfo, MemberPlaceInfo } from './familyTreeApi';
 import { avatarDataUri, isDeceased } from './treeEngine';
 import type { FamilyMember } from './types';
@@ -308,11 +309,11 @@ export function FamilyMapModal({
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-map-modal-title">
       <div className="ft-modal ft-modal--wide ft-map-modal">
         <div className="ft-modal-header">
-          <span id="ft-map-modal-title">
-            🗺 Family Map · {filteredPins.length} saved {filteredPins.length === 1 ? 'location' : 'locations'}
+          <span id="ft-map-modal-title" className="ft-heading-icon">
+            <Icon name="map" size={18} /> Family Map · {filteredPins.length} saved {filteredPins.length === 1 ? 'location' : 'locations'}
           </span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <div className="ft-modal-body">
@@ -416,23 +417,25 @@ export function FamilyMapModal({
                       className="ft-btn"
                       onClick={() => setViewport((prev) => ({ ...prev, zoom: Math.min(MAX_ZOOM, prev.zoom + 1) }))}
                       title="Zoom in"
+                      aria-label="Zoom in"
                     >
-                      ＋
+                      <Icon name="plus" size={16} />
                     </button>
                     <button
                       type="button"
                       className="ft-btn"
                       onClick={() => setViewport((prev) => ({ ...prev, zoom: Math.max(MIN_ZOOM, prev.zoom - 1) }))}
                       title="Zoom out"
+                      aria-label="Zoom out"
                     >
-                      －
+                      <Icon name="minus" size={16} />
                     </button>
                     <button
                       type="button"
                       className="ft-btn"
                       onClick={() => setViewport(computeInitialViewport(filteredPins, mapSize.width, mapSize.height))}
                     >
-                      Fit All
+                      <Icon name="fit" size={14} /> Fit All
                     </button>
                   </div>
 
@@ -450,7 +453,8 @@ export function FamilyMapModal({
                       />
                       <div>
                         <strong>
-                          {selectedPin.deceased ? `✦ Late ${selectedPin.member.name}` : selectedPin.member.name}
+                          {selectedPin.deceased && <Icon name="sparkles" size={13} />}
+                          {selectedPin.deceased ? `Late ${selectedPin.member.name}` : selectedPin.member.name}
                         </strong>
                         <div className="ft-map-selected-meta">
                           {selectedPin.placeLabel}
@@ -468,7 +472,7 @@ export function FamilyMapModal({
                           onSelectMember(selectedPin.member.id);
                         }}
                       >
-                        View in Tree
+                        <Icon name="sprout" size={16} /> View in Tree
                       </button>
                       <a
                         className="ft-btn"
@@ -476,7 +480,7 @@ export function FamilyMapModal({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Google Maps ↗
+                        Google Maps <Icon name="arrowUpRight" size={14} />
                       </a>
                     </div>
                   </div>
@@ -495,7 +499,8 @@ export function FamilyMapModal({
                       onClick={() => focusPin(pin)}
                     >
                       <div className="ft-map-dir-title">
-                        {pin.deceased ? `✦ Late ${pin.member.name}` : pin.member.name}
+                        {pin.deceased && <Icon name="sparkles" size={13} />}
+                        {pin.deceased ? `Late ${pin.member.name}` : pin.member.name}
                       </div>
                       <div className="ft-map-dir-sub">
                         <span className="ft-map-dir-badge">{pin.placeLabel}</span>

@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from '../components/AppIcon';
 import { router } from 'expo-router';
 import React, { useEffect } from 'react';
 import {
@@ -19,9 +20,9 @@ import { COLORS, LAYOUT } from '../theme/tokens';
 const logo = require('../../assets/vanshavali-logo.gif');
 
 const FEATURE_CARDS = [
-  ['⌘', 'Build your family tree', 'Capture generations, partnerships, memorials, and family stories cleanly.'],
-  ['✦', 'Stay connected', 'Receive live notifications, celebrate milestones, and share ancestral locations.'],
-  ['✓', 'Trusted & portable', 'Export/import GEDCOM & JSON backups and stay up to date automatically.'],
+  ['sprout', 'Build your family tree', 'Capture generations, partnerships, memorials, and family stories cleanly.'],
+  ['people', 'Stay connected', 'Receive live notifications, celebrate milestones, and share ancestral locations.'],
+  ['shield', 'Trusted & portable', 'Export/import GEDCOM & JSON backups and stay up to date automatically.'],
 ] as const;
 
 export default function LandingScreen() {
@@ -92,7 +93,7 @@ export default function LandingScreen() {
                 onPress={() => router.push('/(auth)/login')}
               >
                 <Text style={styles.primaryButtonText}>Sign in to your family space</Text>
-                <Text style={styles.arrow}>→</Text>
+                <AppIcon name="arrowRight" size={17} />
               </Pressable>
               <Pressable
                 style={styles.secondaryButton}
@@ -100,7 +101,7 @@ export default function LandingScreen() {
                 onPress={() => router.push('/(auth)/register')}
               >
                 <Text style={styles.secondaryButtonText}>Create account / Redeem ReferNo</Text>
-                <Text style={styles.arrow}>→</Text>
+                <AppIcon name="arrowRight" size={17} />
               </Pressable>
             </View>
           </View>
@@ -125,15 +126,15 @@ export default function LandingScreen() {
         </View>
 
         <View style={styles.trustCard}>
-          <Text style={styles.trustItem}>▣  Private by default</Text>
-          <Text style={styles.trustItem}>♧  Invite &amp; ReferNo verified</Text>
-          <Text style={styles.trustItem}>✓  Your family data, your control</Text>
+          <IconLabel icon="lock" size={15} textStyle={styles.trustItem}>Private by default</IconLabel>
+          <IconLabel icon="invite" size={15} textStyle={styles.trustItem}>Invite &amp; ReferNo verified</IconLabel>
+          <IconLabel icon="shield" size={15} textStyle={styles.trustItem}>Your family data, your control</IconLabel>
         </View>
 
         <View style={[styles.features, isTablet && { flexDirection: 'row' }]}>
           {FEATURE_CARDS.map(([icon, title, body]) => (
             <View key={title} style={[styles.feature, isTablet && { flex: 1 }]}>
-              <Text style={styles.featureIcon}>{icon}</Text>
+              <AppIcon name={icon} size={26} color={COLORS.goldDark} />
               <Text style={styles.featureTitle}>{title}</Text>
               <Text style={styles.featureBody}>{body}</Text>
             </View>
@@ -208,7 +209,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   secondaryButtonText: { color: COLORS.navy, fontSize: 15, fontWeight: '800' },
-  arrow: { color: COLORS.navy, fontSize: 20, fontWeight: '700' },
   treeCard: {
     height: 250,
     borderRadius: 26,
@@ -241,19 +241,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.cardBg,
-  },
-  featureIcon: {
-    alignSelf: 'flex-start',
-    width: 38,
-    height: 38,
-    lineHeight: 38,
-    textAlign: 'center',
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: COLORS.bgGoldPill,
-    color: COLORS.goldDark,
-    fontSize: 18,
-    fontWeight: '800',
   },
   featureTitle: { color: COLORS.navy, fontFamily: 'serif', fontSize: 19, fontWeight: '700', marginTop: 12 },
   featureBody: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, marginTop: 4 },

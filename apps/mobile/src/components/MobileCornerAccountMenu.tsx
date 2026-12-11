@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from './AppIcon';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -88,7 +89,7 @@ export function MobileCornerAccountMenu({ onSelectTree }: MobileCornerAccountMen
           void loadNotifications();
         }}
       >
-        <Text style={styles.bellIcon}>🔔</Text>
+        <AppIcon name="bell" size={19} />
         {unreadCount > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -115,7 +116,7 @@ export function MobileCornerAccountMenu({ onSelectTree }: MobileCornerAccountMen
             <Text style={styles.avatarInitial}>{initial}</Text>
           )}
         </View>
-        <Text style={styles.downArrow}>▾</Text>
+        <AppIcon name="chevronDown" size={15} color={COLORS.textMuted} />
       </Pressable>
 
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
@@ -157,7 +158,7 @@ export function MobileCornerAccountMenu({ onSelectTree }: MobileCornerAccountMen
                 router.push('/(tabs)/profile');
               }}
             >
-              <Text style={styles.ddlItemText}>👤 {t('profile')}</Text>
+              <IconLabel icon="user" size={16} textStyle={styles.ddlItemText}>{t('profile')}</IconLabel>
             </Pressable>
 
             <Pressable
@@ -167,7 +168,7 @@ export function MobileCornerAccountMenu({ onSelectTree }: MobileCornerAccountMen
                 router.push('/(tabs)/dashboard');
               }}
             >
-              <Text style={styles.ddlItemText}>🏠 {t('overview')}</Text>
+              <IconLabel icon="home" size={16} textStyle={styles.ddlItemText}>{t('overview')}</IconLabel>
             </Pressable>
 
             <Pressable
@@ -195,7 +196,7 @@ export function MobileCornerAccountMenu({ onSelectTree }: MobileCornerAccountMen
                   </Pressable>
                 )}
                 <Pressable onPress={() => setNotifOpen(false)}>
-                  <Text style={{ fontSize: 18, color: '#64748B', fontWeight: '700' }}>✕</Text>
+                  <AppIcon name="close" size={20} color={COLORS.textMuted} />
                 </Pressable>
               </View>
             </View>
@@ -236,7 +237,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  bellIcon: { fontSize: 15 },
   badge: {
     position: 'absolute',
     top: -4,
@@ -275,7 +275,6 @@ const styles = StyleSheet.create({
   },
   avatarImg: { width: '100%', height: '100%' },
   avatarInitial: { color: '#365643', fontSize: 13, fontWeight: '800' },
-  downArrow: { color: '#475569', fontSize: 12, fontWeight: '700' },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.28)',

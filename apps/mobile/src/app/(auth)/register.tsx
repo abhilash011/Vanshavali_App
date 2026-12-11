@@ -1,3 +1,4 @@
+import { IconLabel } from '../../components/AppIcon';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -126,7 +127,7 @@ export default function RegisterScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, width >= 600 && { maxWidth: 520, alignSelf: 'center', width: '100%' }]}>
             <Pressable onPress={() => router.back()} style={{ marginBottom: 10 }}>
-              <Text style={styles.backText}>← Back</Text>
+              <IconLabel icon="arrowLeft" size={16} textStyle={styles.backText}>Back</IconLabel>
             </Pressable>
 
             <Text style={styles.title}>Create account</Text>

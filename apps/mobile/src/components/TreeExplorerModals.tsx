@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from './AppIcon';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,7 +25,7 @@ import type {
   TreeMemorialItem,
 } from '../types/models';
 
-// ── TreeFormModal (+ New Tree / Tree Settings) ───────────────────────────────
+// ── TreeFormModal (New Tree / Tree Settings) ───────────────────────────────
 
 type TreeFormModalProps = {
   visible: boolean;
@@ -67,9 +68,11 @@ export function TreeFormModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>{editingTree ? t('treeSettings') : t('newTree')}</Text>
-            <Pressable onPress={onClose}>
-              <Text style={styles.closeText}>✕</Text>
+            <IconLabel icon={editingTree ? 'settings' : 'plus'} size={18} textStyle={styles.title}>
+              {editingTree ? t('treeSettings') : t('newTree')}
+            </IconLabel>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close dialog" hitSlop={8}>
+              <AppIcon name="close" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body}>
@@ -156,7 +159,7 @@ export function TreeFormModal({
                   );
                 }}
               >
-                <Text style={styles.dangerBtnText}>🗑 Delete Tree</Text>
+                <IconLabel icon="trash" size={15} textStyle={styles.dangerBtnText}>Delete Tree</IconLabel>
               </Pressable>
             )}
           </ScrollView>
@@ -166,7 +169,7 @@ export function TreeFormModal({
   );
 }
 
-// ── MemorialGalleryModal (✦ Memorials) ───────────────────────────────────────
+// ── MemorialGalleryModal (Memorials) ───────────────────────────────────────
 
 type MemorialGalleryModalProps = {
   visible: boolean;
@@ -211,9 +214,9 @@ export function MemorialGalleryModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={[styles.header, { backgroundColor: '#92400E' }]}>
-            <Text style={styles.title}>✦ {t('memorials')} ({list.length})</Text>
-            <Pressable onPress={onClose}>
-              <Text style={styles.closeText}>✕</Text>
+            <IconLabel icon="sparkles" size={18} textStyle={styles.title}>{t('memorials')} ({list.length})</IconLabel>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close dialog" hitSlop={8}>
+              <AppIcon name="close" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body}>
@@ -240,7 +243,7 @@ export function MemorialGalleryModal({
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.memName}>✦ Late {item.name}</Text>
+                      <Text style={styles.memName}>Late {item.name}</Text>
                       <Text style={styles.memDates}>
                         {item.dob ? formatDate(item.dob) : '?'} — {item.dod ? formatDate(item.dod) : 'Remembered'}
                       </Text>
@@ -250,7 +253,7 @@ export function MemorialGalleryModal({
                         </Text>
                       ) : null}
                     </View>
-                    <Text style={styles.jumpLink}>Locate →</Text>
+                    <IconLabel icon="arrowRight" size={14} textStyle={styles.jumpLink}>Locate</IconLabel>
                   </View>
                   {item.tribute ? <Text style={styles.tribute}>“{item.tribute}”</Text> : null}
                 </Pressable>
@@ -263,7 +266,7 @@ export function MemorialGalleryModal({
   );
 }
 
-// ── FamilyMapModal (📍 Family Locations) ─────────────────────────────────────
+// ── FamilyMapModal (Family Locations) ─────────────────────────────────────
 
 type FamilyMapModalProps = {
   visible: boolean;
@@ -345,9 +348,9 @@ export function FamilyMapModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>📍 {t('familyMap')} ({pins.length})</Text>
-            <Pressable onPress={onClose}>
-              <Text style={styles.closeText}>✕</Text>
+            <IconLabel icon="map" size={18} textStyle={styles.title}>{t('familyMap')} ({pins.length})</IconLabel>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close dialog" hitSlop={8}>
+              <AppIcon name="close" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body}>
@@ -380,7 +383,7 @@ export function FamilyMapModal({
                         void Linking.openURL(`https://maps.google.com/?q=${pin.latitude},${pin.longitude}`)
                       }
                     >
-                      <Text style={styles.smallNavyText}>Open Maps ↗</Text>
+                      <IconLabel icon="arrowUpRight" size={14} textStyle={styles.smallNavyText}>Open Maps</IconLabel>
                     </Pressable>
                     <Pressable
                       style={styles.smallGoldBtn}
@@ -402,7 +405,7 @@ export function FamilyMapModal({
   );
 }
 
-// ── TreeMilestonesModal (🎂 Milestones) ──────────────────────────────────────
+// ── TreeMilestonesModal (Milestones) ──────────────────────────────────────
 
 type TreeMilestonesModalProps = {
   visible: boolean;
@@ -471,7 +474,7 @@ export function TreeMilestonesModal({
           out.push({
             uid: `m-${m.id}`,
             kind: 'memorial',
-            title: `✦ Late ${m.name}`,
+            title: `Late ${m.name}`,
             subtitle: `Passed ${formatDate(m.dod)}${m.restingPlace ? ` · ${m.restingPlace}` : ''}`,
             daysUntil: occ.daysUntil,
             yearsLabel: `${occ.yearsCount} yr memorial`,
@@ -510,9 +513,9 @@ export function TreeMilestonesModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>🎂 {t('milestones')}</Text>
-            <Pressable onPress={onClose}>
-              <Text style={styles.closeText}>✕</Text>
+            <IconLabel icon="calendar" size={18} textStyle={styles.title}>{t('milestones')}</IconLabel>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close dialog" hitSlop={8}>
+              <AppIcon name="close" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body}>
@@ -523,15 +526,13 @@ export function TreeMilestonesModal({
                   style={[styles.chip, filter === k && styles.chipActive]}
                   onPress={() => setFilter(k)}
                 >
-                  <Text style={[styles.chipText, filter === k && styles.chipTextActive]}>
-                    {k === 'all'
-                      ? 'All'
-                      : k === 'birthday'
-                        ? '🎂 Birthdays'
-                        : k === 'anniversary'
-                          ? '💍 Anniversaries'
-                          : '✦ Memorials'}
-                  </Text>
+                  <IconLabel
+                    icon={k === 'anniversary' ? 'heart' : k === 'memorial' ? 'sparkles' : 'calendar'}
+                    size={14}
+                    textStyle={[styles.chipText, filter === k && styles.chipTextActive]}
+                  >
+                    {k === 'all' ? 'All' : k === 'birthday' ? 'Birthdays' : k === 'anniversary' ? 'Anniversaries' : 'Memorials'}
+                  </IconLabel>
                 </Pressable>
               ))}
             </ScrollView>
@@ -585,7 +586,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  closeText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   body: { padding: 16, gap: 10 },
   label: { color: COLORS.goldDark, fontSize: 11, fontWeight: '800', letterSpacing: 0.7 },
   input: {

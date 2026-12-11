@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { Icon } from '../../components/Icons';
 import { MemberCard } from '../../components/MemberCard';
 import { useLanguage } from '../../i18n/translations';
 import type { DashboardTree } from '../dashboardData';
@@ -117,10 +118,10 @@ export function InviteShareActions({
     <div className="ft-invite-actions-wrap">
       <div className="ft-invite-actions">
         <button className="ft-btn" type="button" onClick={() => copyValue(cleanReferNo, 'refer')}>
-          {copiedKind === 'refer' ? '✓ ReferNo Copied' : 'Copy ReferNo'}
+          <Icon name={copiedKind === 'refer' ? 'check' : 'copy'} size={15} /> {copiedKind === 'refer' ? 'ReferNo Copied' : 'Copy ReferNo'}
         </button>
         <button className="ft-btn" type="button" onClick={() => copyValue(inviteUrl, 'link')}>
-          {copiedKind === 'link' ? '✓ Link Copied' : 'Copy Invite Link'}
+          <Icon name={copiedKind === 'link' ? 'check' : 'link'} size={15} /> {copiedKind === 'link' ? 'Link Copied' : 'Copy Invite Link'}
         </button>
         <a
           className="ft-btn ft-btn-whatsapp"
@@ -128,7 +129,7 @@ export function InviteShareActions({
           target="_blank"
           rel="noopener noreferrer"
         >
-          Send via WhatsApp
+          <Icon name="phone" size={15} /> Send via WhatsApp
         </a>
         {canSendEmail && onSendEmail && (
           <button
@@ -137,7 +138,7 @@ export function InviteShareActions({
             disabled={sendingEmail}
             onClick={() => void handleEmailClick()}
           >
-            {sendingEmail ? 'Sending Email…' : 'Send Email Notification'}
+            <Icon name="mail" size={15} /> {sendingEmail ? 'Sending Email…' : 'Send Email Notification'}
           </button>
         )}
       </div>
@@ -146,7 +147,7 @@ export function InviteShareActions({
           <span>{emailFeedback.text}</span>
           {!emailFeedback.sent && emailFeedback.text.includes('Dashboard') && (
             <a className="ft-map-link" href="/dashboard#dashboard-email">
-              Configure Gmail Sender →
+              Configure Gmail Sender <Icon name="arrowRight" size={14} />
             </a>
           )}
         </div>
@@ -333,7 +334,7 @@ export function MemberDetailsDrawer({
           photoUrl={member.img}
         />
         <button className="ft-drawer-close" type="button" onClick={onClose} aria-label="Close details">
-          &times;
+          <Icon name="close" size={16} />
         </button>
       </div>
 
@@ -345,13 +346,13 @@ export function MemberDetailsDrawer({
             style={{ width: '100%', marginBottom: 10 }}
             onClick={() => onSwitchTree(member.id)}
           >
-            🌳 View {member.name}&apos;s Parental Family Tree
+            <Icon name="sprout" size={16} /> View {member.name}&apos;s Parental Family Tree
           </button>
         )}
 
         {deceased && (
           <div className="ft-memorial-card">
-            <div className="ft-memorial-card-title">✦ Memorial &amp; Passing Details</div>
+            <div className="ft-memorial-card-title"><Icon name="sparkles" size={16} /> Memorial &amp; Passing Details</div>
             <div className="ft-memorial-grid">
               <div className="ft-memorial-item">
                 <div className="ft-memorial-label">Date of Passing</div>
@@ -398,9 +399,9 @@ export function MemberDetailsDrawer({
               ) : (
                 rel.steps.map((step, index) => (
                   <div key={`${step.fromName}-${step.toName}-${index}`}>
-                    <strong>{step.fromDeceased ? `✦ Late ${step.fromName}` : step.fromName}</strong>
-                    {` → (${step.relation}) → `}
-                    <strong>{step.toDeceased ? `✦ Late ${step.toName}` : step.toName}</strong>
+                    <strong>{step.fromDeceased ? `Late ${step.fromName}` : step.fromName}</strong>
+                     <Icon className="ft-relationship-arrow" name="arrowRight" size={13} /> ({step.relation}) <Icon className="ft-relationship-arrow" name="arrowRight" size={13} />
+                    <strong>{step.toDeceased ? `Late ${step.toName}` : step.toName}</strong>
                   </div>
                 ))
               ))}
@@ -420,7 +421,7 @@ export function MemberDetailsDrawer({
                   onClick={() => onJumpToMember(chip.person.id)}
                 >
                   <span className="tag">{tRelation(chip.tag)}:</span>
-                  {chipDeceased ? '✦ ' : ''}
+                  {chipDeceased && <Icon name="sparkles" size={13} />}
                   {chip.person.name}
                 </button>
               );
@@ -477,8 +478,8 @@ export function MemberDetailsDrawer({
                   {invitation && (
                     <div className={`ft-invite-badge ${invitation.status === 'Validated' ? 'is-valid' : 'is-pending'}`}>
                       {invitation.status === 'Validated'
-                        ? '✓ Validated'
-                        : `⏳ Pending Invite · ReferNo: ${invitation.referNo}`}
+                        ? 'Validated'
+                        : `Pending Invite · ReferNo: ${invitation.referNo}`}
                     </div>
                   )}
                 </div>
@@ -524,7 +525,7 @@ export function MemberDetailsDrawer({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      📍 {formatCoordPair(p.latitude, p.longitude)} ↗
+                      <Icon name="pin" size={14} /> {formatCoordPair(p.latitude, p.longitude)} <Icon name="arrowUpRight" size={13} />
                     </a>
                   </div>
                 ))}
@@ -547,7 +548,7 @@ export function MemberDetailsDrawer({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      📍 {formatCoordPair(location.currentLat, location.currentLng)} ↗
+                      <Icon name="pin" size={14} /> {formatCoordPair(location.currentLat, location.currentLng)} <Icon name="arrowUpRight" size={13} />
                     </a>
                   ) : (
                     '—'
@@ -565,7 +566,7 @@ export function MemberDetailsDrawer({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      🏠 {formatCoordPair(location.residenceLat, location.residenceLng)} ↗
+                      <Icon name="home" size={14} /> {formatCoordPair(location.residenceLat, location.residenceLng)} <Icon name="arrowUpRight" size={13} />
                     </a>
                   ) : (
                     '—'
@@ -583,7 +584,7 @@ export function MemberDetailsDrawer({
                 {approvals.map((appItem) => (
                   <div key={appItem.approvalId} className="ft-approval-row">
                     <div>
-                      <strong className="ft-approval-author">✓ {appItem.approverName}</strong>{' '}
+                      <strong className="ft-approval-author"><Icon name="check" size={14} /> {appItem.approverName}</strong>{' '}
                       <small className="ft-approval-user">(@{appItem.approverUsername})</small>
                       {appItem.validationNote && (
                         <div className="ft-approval-note">{appItem.validationNote}</div>
@@ -632,7 +633,7 @@ export function MemberDetailsDrawer({
                       }
                     }}
                   >
-                    {approving ? 'Saving…' : myApproval ? '✓ Update Validation' : '✓ Validate & Approve'}
+                    <Icon name="check" size={15} /> {approving ? 'Saving…' : myApproval ? 'Update Validation' : 'Validate & Approve'}
                   </button>
                   {myApproval && onRevokeApproval && (
                     <button
@@ -672,7 +673,7 @@ export function MemberDetailsDrawer({
                     setAttFormOpen((prev) => !prev);
                   }}
                 >
-                  {attFormOpen ? 'Cancel' : '+ Upload File'}
+                  <Icon name={attFormOpen ? 'close' : 'upload'} size={15} /> {attFormOpen ? 'Cancel' : 'Upload File'}
                 </button>
               )}
             </div>
@@ -692,10 +693,10 @@ export function MemberDetailsDrawer({
                       value={attCategory}
                       onChange={(e) => setAttCategory(e.target.value as 'Photo' | 'Document' | 'Certificate' | 'Story')}
                     >
-                      <option value="Photo">📷 Photo</option>
-                      <option value="Document">📄 Document / PDF</option>
-                      <option value="Certificate">📜 Certificate</option>
-                      <option value="Story">📖 Story / Letter</option>
+                      <option value="Photo">Photo</option>
+                      <option value="Document">Document / PDF</option>
+                      <option value="Certificate">Certificate</option>
+                      <option value="Story">Story / Letter</option>
                     </select>
                   </div>
                   <div className="ft-form-field">
@@ -779,7 +780,7 @@ export function MemberDetailsDrawer({
                         </a>
                       ) : (
                         <a href={downloadUrl} target="_blank" rel="noopener noreferrer" className="ft-attachment-doc">
-                          📄 PDF
+                          <Icon name="file" size={14} /> PDF
                         </a>
                       )}
                       <div className="ft-attachment-meta">
@@ -807,7 +808,7 @@ export function MemberDetailsDrawer({
                             }
                           }}
                         >
-                          &times;
+                          <Icon name="close" size={16} />
                         </button>
                       )}
                     </div>
@@ -1426,7 +1427,7 @@ export function MemberFormModal({
         <div className="ft-modal-header">
           <span id="ft-member-modal-title">{editingMember ? 'Edit Family Member' : 'Add Family Member'}</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <form onSubmit={handleSubmit}>
@@ -1445,7 +1446,7 @@ export function MemberFormModal({
                     <span>Face Photo</span>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       <label className="ft-btn" style={{ cursor: 'pointer' }}>
-                        📁 Upload Image
+                        <Icon name="upload" size={16} /> Upload Image
                         <input
                           type="file"
                           accept="image/*"
@@ -1455,7 +1456,7 @@ export function MemberFormModal({
                       </label>
                       {!cameraOpen ? (
                         <button type="button" className="ft-btn" onClick={handleStartCamera}>
-                          📷 Capture Camera
+                          <Icon name="camera" size={16} /> Capture Camera
                         </button>
                       ) : (
                         <button type="button" className="ft-btn" onClick={stopCamera}>
@@ -1677,7 +1678,7 @@ export function MemberFormModal({
                       onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value as LifeStatus }))}
                     >
                       <option value="Living">Living</option>
-                      <option value="Deceased">✦ Deceased (Memorial)</option>
+                      <option value="Deceased">Deceased (Memorial)</option>
                     </select>
                   </div>
                   <div className="ft-form-field">
@@ -1759,7 +1760,7 @@ export function MemberFormModal({
                       <option value="">— None —</option>
                       {fatherOptions.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {`${isDeceased(m) ? '✦ Late ' : ''}${m.name} (${m.id})`}
+                          {`${isDeceased(m) ? 'Late ' : ''}${m.name} (${m.id})`}
                         </option>
                       ))}
                     </select>
@@ -1774,7 +1775,7 @@ export function MemberFormModal({
                       <option value="">— None —</option>
                       {motherOptions.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {`${isDeceased(m) ? '✦ Late ' : ''}${m.name} (${m.id})`}
+                          {`${isDeceased(m) ? 'Late ' : ''}${m.name} (${m.id})`}
                         </option>
                       ))}
                     </select>
@@ -1818,7 +1819,7 @@ export function MemberFormModal({
                       <option value="">— None —</option>
                       {spouseOptions.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {`${isDeceased(m) ? '✦ Late ' : ''}${m.name} (${m.id})`}
+                          {`${isDeceased(m) ? 'Late ' : ''}${m.name} (${m.id})`}
                         </option>
                       ))}
                     </select>
@@ -1841,10 +1842,10 @@ export function MemberFormModal({
                               }));
                             }}
                           >
-                            <option value="Married">♥ Married</option>
-                            <option value="Partner">∞ Partner</option>
-                            <option value="Divorced">✕ Divorced</option>
-                            <option value="Widowed">✦ Widowed</option>
+                            <option value="Married">Married</option>
+                            <option value="Partner">Partner</option>
+                            <option value="Divorced">Divorced</option>
+                            <option value="Widowed">Widowed</option>
                           </select>
                         </div>
                         <div className="ft-form-field">
@@ -1896,7 +1897,7 @@ export function MemberFormModal({
                       <span>Email Validation &amp; Referral Invite</span>
                       {editingInvitation && (
                         <span className={`ft-invite-badge ${editingInvitation.status === 'Validated' ? 'is-valid' : 'is-pending'}`}>
-                          {editingInvitation.status === 'Validated' ? '✓ Validated' : `⏳ Pending · ${editingInvitation.referNo}`}
+                          <Icon name={editingInvitation.status === 'Validated' ? 'check' : 'clock'} size={14} /> {editingInvitation.status === 'Validated' ? 'Validated' : `Pending · ${editingInvitation.referNo}`}
                         </span>
                       )}
                     </div>
@@ -2033,7 +2034,7 @@ export function MemberFormModal({
                         }))
                       }
                     >
-                      + Add Location
+                      <Icon name="plus" size={15} /> Add Location
                     </button>
                   </div>
                   {gpsStatus && <small className="ft-helper-text">{gpsStatus}</small>}
@@ -2070,7 +2071,7 @@ export function MemberFormModal({
                               className="ft-btn"
                               onClick={() => captureLiveGpsForRow(row.uid)}
                             >
-                              📍 Live GPS
+                              <Icon name="pin" size={15} /> Live GPS
                             </button>
                             {form.places.length > 1 && (
                               <button
@@ -2084,7 +2085,7 @@ export function MemberFormModal({
                                   }))
                                 }
                               >
-                                &times;
+                                <Icon name="close" size={16} />
                               </button>
                             )}
                           </div>
@@ -2153,7 +2154,7 @@ export function MemberFormModal({
 
                 {form.status === 'Deceased' && (
                   <div className="ft-memorial-fieldset">
-                    <div className="ft-memorial-fieldset-title">✦ Passing &amp; Memorial Details</div>
+                    <div className="ft-memorial-fieldset-title"><Icon name="sparkles" size={16} /> Passing &amp; Memorial Details</div>
                     <div className="ft-form-field">
                       <label htmlFor="ft-f-dod">Date of Passing</label>
                       <input
@@ -2280,7 +2281,7 @@ export function TreeFormModal({
         <div className="ft-modal-header">
           <span id="ft-tree-modal-title">{editingTree ? 'Family Tree Settings' : 'Create Family Tree'}</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <form onSubmit={handleSubmit}>
@@ -2322,7 +2323,7 @@ export function TreeFormModal({
                     <option value="">— Auto-select oldest ancestor —</option>
                     {members.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {`${isDeceased(m) ? '✦ Late ' : ''}${m.name} (${m.id})`}
+                        {`${isDeceased(m) ? 'Late ' : ''}${m.name} (${m.id})`}
                       </option>
                     ))}
                   </select>
@@ -2429,9 +2430,9 @@ export function ImportMembersModal({
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-import-modal-title">
       <div className="ft-modal">
         <div className="ft-modal-header">
-          <span id="ft-import-modal-title">⬆ Import Family Members (JSON / GEDCOM)</span>
+          <span id="ft-import-modal-title" className="ft-heading-icon"><Icon name="upload" size={18} /> Import Family Members (JSON / GEDCOM)</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <form onSubmit={handleSubmit}>
@@ -2497,16 +2498,16 @@ export function RelationFinderModal({ open, members, initialA, initialB, onClose
   const res = getRelationship(members, personA, personB);
   const pA = getById(members, personA);
   const pB = getById(members, personB);
-  const aLabel = pA ? (isDeceased(pA) ? `✦ Late ${pA.name}` : pA.name) : '';
-  const bLabel = pB ? (isDeceased(pB) ? `✦ Late ${pB.name}` : pB.name) : '';
+  const aLabel = pA ? (isDeceased(pA) ? `Late ${pA.name}` : pA.name) : '';
+  const bLabel = pB ? (isDeceased(pB) ? `Late ${pB.name}` : pB.name) : '';
 
   return (
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-rel-modal-title">
       <div className="ft-modal">
         <div className="ft-modal-header">
-          <span id="ft-rel-modal-title">🔗 Relationship Finder (Any Two People)</span>
+          <span id="ft-rel-modal-title" className="ft-heading-icon"><Icon name="link" size={18} /> Relationship Finder (Any Two People)</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <div className="ft-modal-body">
@@ -2516,7 +2517,7 @@ export function RelationFinderModal({ open, members, initialA, initialB, onClose
               <select id="ft-rel-a" value={personA} onChange={(e) => setPersonA(e.target.value)}>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {`${isDeceased(m) ? '✦ Late ' : ''}${m.name}`}
+                    {`${isDeceased(m) ? 'Late ' : ''}${m.name}`}
                   </option>
                 ))}
               </select>
@@ -2526,7 +2527,7 @@ export function RelationFinderModal({ open, members, initialA, initialB, onClose
               <select id="ft-rel-b" value={personB} onChange={(e) => setPersonB(e.target.value)}>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {`${isDeceased(m) ? '✦ Late ' : ''}${m.name}`}
+                    {`${isDeceased(m) ? 'Late ' : ''}${m.name}`}
                   </option>
                 ))}
               </select>
@@ -2544,9 +2545,9 @@ export function RelationFinderModal({ open, members, initialA, initialB, onClose
                 ) : (
                   res.steps.map((step, index) => (
                     <div key={`${step.fromName}-${step.toName}-${index}`}>
-                      <strong>{step.fromDeceased ? `✦ Late ${step.fromName}` : step.fromName}</strong>
-                      {` → (${step.relation}) → `}
-                      <strong>{step.toDeceased ? `✦ Late ${step.toName}` : step.toName}</strong>
+                      <strong>{step.fromDeceased ? `Late ${step.fromName}` : step.fromName}</strong>
+                       <Icon className="ft-relationship-arrow" name="arrowRight" size={13} /> ({step.relation}) <Icon className="ft-relationship-arrow" name="arrowRight" size={13} />
+                      <strong>{step.toDeceased ? `Late ${step.toName}` : step.toName}</strong>
                     </div>
                   ))
                 ))}
@@ -2603,7 +2604,7 @@ export function MemorialGalleryModal({
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-mem-modal-title">
       <div className="ft-modal">
         <div className="ft-modal-header gold-header">
-          <span id="ft-mem-modal-title">✦ In Loving Memory — Family Memorials</span>
+          <span id="ft-mem-modal-title" className="ft-heading-icon"><Icon name="sparkles" size={18} /> In Loving Memory — Family Memorials</span>
           <button
             className="ft-btn"
             type="button"
@@ -2611,7 +2612,7 @@ export function MemorialGalleryModal({
             aria-label="Close modal"
             style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', borderColor: 'rgba(255,255,255,0.4)' }}
           >
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <div className="ft-modal-body">
@@ -2658,7 +2659,7 @@ export function MemorialGalleryModal({
                         <AvatarImage img={m.img} gender={m.gender} deceased />
                       </div>
                       <div style={{ textAlign: 'left' }}>
-                        <div className="ft-memorial-row-name">✦ Late {m.name}</div>
+                        <div className="ft-memorial-row-name"><Icon name="sparkles" size={13} /> Late {m.name}</div>
                         <div className="ft-memorial-row-meta">
                           {formatLifespanCompact(syntheticMember)} • Passed: {formatDate(m.dod)}
                           {m.passingPlace ? ` (${m.passingPlace})` : ''}
@@ -2711,9 +2712,9 @@ export function TrashMembersModal({
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-trash-modal-title">
       <div className="ft-modal">
         <div className="ft-modal-header">
-          <span id="ft-trash-modal-title">🗑 Deleted Family Members ({deletedMembers.length})</span>
+          <span id="ft-trash-modal-title" className="ft-heading-icon"><Icon name="trash" size={18} /> Deleted Family Members ({deletedMembers.length})</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <div className="ft-modal-body">
@@ -2734,7 +2735,8 @@ export function TrashMembersModal({
                 <div key={m.id} className="ft-trash-row">
                   <div className="ft-trash-row-info">
                     <div className="ft-trash-row-name">
-                      {m.status === 'Deceased' ? `✦ Late ${m.name}` : m.name}
+                      {m.status === 'Deceased' && <Icon name="sparkles" size={13} />}
+                      {m.status === 'Deceased' ? `Late ${m.name}` : m.name}
                     </div>
                     <div className="ft-trash-row-meta">
                       {[
@@ -2754,7 +2756,7 @@ export function TrashMembersModal({
                       disabled={saving}
                       onClick={() => onRestore(m.id)}
                     >
-                      ↺ Restore
+                      <Icon name="undo" size={16} /> Restore
                     </button>
                     {canPermanentDelete && onPermanentDelete && (
                       <button

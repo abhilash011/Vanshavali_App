@@ -765,7 +765,7 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
                                 }))
                               }
                             >
-                              + Add Location
+                              <Icon name="plus" size={16} />Add Location
                             </button>
                           </div>
                           {gpsStatus && <small className="profile-gps-status">{gpsStatus}</small>}
@@ -912,7 +912,7 @@ export default function ProfilePage({ session, onNavigate, onSignedOut }: Profil
                                 onNavigate('/family-tree');
                               }}
                             >
-                              Open Explorer →
+                              Open Explorer <Icon name="arrowRight" size={14} className="auth-inline-link-icon" />
                             </a>
                           </dd>
                         </div>

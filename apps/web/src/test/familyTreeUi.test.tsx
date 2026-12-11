@@ -167,6 +167,53 @@ describe('FamilyTreePage collapsible actions drawer (desktop & mobile)', () => {
     expect(drawer).toHaveClass('is-open');
     expect(drawer).toHaveAttribute('aria-hidden', 'false');
   });
+
+  it('zooms the family tree canvas with two-finger touch pinch and trackpad ctrl+wheel', async () => {
+    setViewportWidth(1024);
+
+    render(
+      <LanguageProvider>
+        <FamilyTreePage session={session} unavailable={false} onNavigate={vi.fn()} onRetry={vi.fn()} onSignedOut={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    const viewport = await waitFor(() => {
+      const el = document.getElementById('viewport');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const group = await waitFor(() => {
+      const el = document.querySelector('#treeSvg g');
+      expect(el).not.toBeNull();
+      return el as SVGGElement;
+    });
+
+    const parseScale = () => {
+      const m = (group.getAttribute('transform') ?? '').match(/scale\(([^)]+)\)/);
+      return m ? Number.parseFloat(m[1]) : 1;
+    };
+
+    const initialScale = parseScale();
+    fireEvent.touchStart(viewport, {
+      touches: [
+        { clientX: 200, clientY: 200 },
+        { clientX: 300, clientY: 200 },
+      ],
+    });
+    fireEvent.touchMove(viewport, {
+      touches: [
+        { clientX: 150, clientY: 200 },
+        { clientX: 350, clientY: 200 },
+      ],
+    });
+    fireEvent.touchEnd(viewport, { touches: [] });
+
+    const zoomedInScale = parseScale();
+    expect(zoomedInScale).toBeGreaterThan(initialScale);
+
+    fireEvent.wheel(viewport, { deltaY: 40, ctrlKey: true, clientX: 250, clientY: 250 });
+    expect(parseScale()).toBeLessThan(zoomedInScale);
+  });
 });
 
 describe('MemberFormModal validations & partnership metadata', () => {

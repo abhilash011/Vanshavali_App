@@ -121,6 +121,8 @@
   white-space: nowrap;
 }
 
+.mm-inline-icon { margin-inline-end: 5px; vertical-align: text-bottom; }
+
 .mm-intent-filter-btn.is-active {
   background: var(--mm-sage-bg);
   border-color: var(--mm-sage-border);
@@ -147,6 +149,8 @@
 }
 
 .mm-toast button {
+  display: grid;
+  place-items: center;
   border: 0;
   background: transparent;
   color: inherit;
@@ -372,6 +376,8 @@
 }
 
 .mm-more-btn {
+  display: grid;
+  place-items: center;
   border: 1px solid transparent;
   background: transparent;
   color: var(--mm-ink);
@@ -839,6 +845,8 @@
 }
 
 .mm-modal-close {
+  display: grid;
+  place-items: center;
   border: 1px solid var(--mm-border);
   background: #FFFFFF;
   border-radius: 999px;

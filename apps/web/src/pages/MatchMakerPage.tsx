@@ -3,6 +3,8 @@ import { signOut } from '../auth/webSession';
 import type { WebSession } from '../auth/webSession';
 import { AppShell } from '../components/AppShell';
 import type { AppRoute } from '../components/AuthLayout';
+import { Icon } from '../components/Icons';
+import type { IconName } from '../components/Icons';
 import { useLanguage } from '../i18n/translations';
 import { avatarDataUri } from './family-tree/treeEngine';
 import type { Gender } from './family-tree/types';
@@ -74,25 +76,25 @@ type MatchMakerPageProps = {
 
 const SECTION_META: Record<
   MaritalStatus,
-  { title: string; subtitle: string; badgeClass: string; icon: string }
+  { title: string; subtitle: string; badgeClass: string; icon: IconName }
 > = {
   Unmarried: {
     title: 'Unmarried',
     subtitle: 'Single adults from your family trees open to matrimonial matches',
     badgeClass: 'is-unmarried',
-    icon: '✦',
+    icon: 'user',
   },
   Divorced: {
     title: 'Divorced',
     subtitle: 'Members ready for a thoughtful new chapter together',
     badgeClass: 'is-divorced',
-    icon: '❖',
+    icon: 'sparkles',
   },
   Widowed: {
     title: 'Widowed',
     subtitle: 'Members seeking companionship, warmth, and family support',
     badgeClass: 'is-widowed',
-    icon: '❋',
+    icon: 'heart',
   },
 };
 
@@ -172,7 +174,7 @@ function MatchCard({
               </h3>
               {member.ageVerified && (
                 <span className="mm-verified-pill" title="Age derived from family tree birth date">
-                  ✓ Age verified
+                  <Icon name="check" size={13} className="mm-inline-icon" />Age verified
                 </span>
               )}
               {member.isSelf && <span className="mm-self-pill">You</span>}
@@ -186,7 +188,7 @@ function MatchCard({
                 className="mm-tree-link-inline"
                 onClick={() => onNavigate(`/family-tree?treeId=${member.treeId}`)}
               >
-                🌳 {member.treeName}
+                <Icon name="sprout" size={14} className="mm-inline-icon" />{member.treeName}
               </button>
             </div>
           </div>
@@ -194,10 +196,10 @@ function MatchCard({
 
         <div className="mm-feed-head-right">
           <span className={`mm-status-pill ${statusMeta.badgeClass}`}>
-            {statusMeta.icon} {member.maritalStatus}
+            <Icon name={statusMeta.icon} size={14} className="mm-inline-icon" />{member.maritalStatus}
           </span>
           {member.intentToMarry === true && (
-            <span className="mm-intent-pill is-confirmed">♥ Intending to marry</span>
+            <span className="mm-intent-pill is-confirmed"><Icon name="heart" size={14} className="mm-inline-icon" />Intending to marry</span>
           )}
 
           <div className="mm-more-wrap">
@@ -208,7 +210,7 @@ function MatchCard({
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
             >
-              •••
+              <Icon name="more" size={20} />
             </button>
             {menuOpen && (
               <div className="mm-more-menu" role="menu">
@@ -274,7 +276,7 @@ function MatchCard({
                   aria-label="Previous photo"
                   onClick={() => setPhotoIdx((prev) => (prev - 1 + validPhotos.length) % validPhotos.length)}
                 >
-                  ‹
+                  <Icon name="chevronLeft" size={18} />
                 </button>
                 <button
                   type="button"
@@ -282,7 +284,7 @@ function MatchCard({
                   aria-label="Next photo"
                   onClick={() => setPhotoIdx((prev) => (prev + 1) % validPhotos.length)}
                 >
-                  ›
+                  <Icon name="next" size={18} />
                 </button>
                 <div className="mm-photo-dots" aria-hidden="true">
                   {validPhotos.map((p, idx) => (
@@ -309,7 +311,7 @@ function MatchCard({
                   className="mm-monogram-upload-btn"
                   onClick={() => onNavigate(`/family-tree?treeId=${member.treeId}`)}
                 >
-                  + Add portrait in Family Tree
+                  <Icon name="plus" size={15} className="mm-inline-icon" />Add portrait in Family Tree
                 </button>
               )}
             </div>
@@ -320,15 +322,15 @@ function MatchCard({
       <div className="mm-feed-body">
         {member.isMutualMatch && (
           <div className="mm-mutual-banner" role="status">
-            <strong>🎉 Mutual Interest Confirmed!</strong>
+            <strong><Icon name="sparkles" size={16} className="mm-inline-icon" />Mutual Interest Confirmed!</strong>
             <span>
               Both families expressed interest.
               {member.phone || member.email ? ' Contact details unlocked below:' : ' Coordinate via your tree steward.'}
             </span>
             {(member.phone || member.email) && (
               <div className="mm-mutual-contacts">
-                {member.phone && <a href={`tel:${member.phone}`}>📞 {member.phone}</a>}
-                {member.email && <a href={`mailto:${member.email}`}>✉ {member.email}</a>}
+                {member.phone && <a href={`tel:${member.phone}`}><Icon name="phone" size={14} className="mm-inline-icon" />{member.phone}</a>}
+                {member.email && <a href={`mailto:${member.email}`}><Icon name="mail" size={14} className="mm-inline-icon" />{member.email}</a>}
               </div>
             )}
           </div>
@@ -382,7 +384,8 @@ function MatchCard({
             disabled={isBusySave}
             onClick={() => onToggleSave(member)}
           >
-            <span>{member.isSaved ? '🔖 Saved' : '🔖 Save'}</span>
+            <Icon name="bookmark" size={17} />
+            <span>{member.isSaved ? 'Saved' : 'Save'}</span>
           </button>
 
           <button
@@ -393,20 +396,23 @@ function MatchCard({
             title={member.isSelf ? 'This is your own linked family profile' : undefined}
             onClick={() => onToggleInterest(member)}
           >
+            {!member.isSelf && (
+              <Icon name={member.isMutualMatch ? 'star' : member.isInterested ? 'check' : 'heart'} size={17} />
+            )}
             <span>
               {member.isSelf
                 ? 'Your Family Profile'
                 : member.isMutualMatch
-                  ? '★ Mutual Match'
+                  ? 'Mutual Match'
                   : member.isInterested
-                    ? '✓ Interest expressed'
-                    : '♥ Express interest'}
+                    ? 'Interest expressed'
+                    : 'Express interest'}
             </span>
           </button>
         </div>
 
         <p className="mm-privacy-caption">
-          🔒 Chat opens when interest is mutual. Family details remain private within connected trees.
+          <Icon name="lock" size={15} className="mm-inline-icon" />Chat opens when interest is mutual. Family details remain private within connected trees.
         </p>
       </div>
     </article>
@@ -782,7 +788,8 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
               aria-pressed={intentFilter === 'confirmed'}
               onClick={() => setIntentFilter((prev) => (prev === 'all' ? 'confirmed' : 'all'))}
             >
-              {intentFilter === 'confirmed' ? '✓ Confirmed intent only' : `Confirmed intent (${counts.confirmedIntent})`}
+              {intentFilter === 'confirmed' && <Icon name="check" size={14} className="mm-inline-icon" />}
+              {intentFilter === 'confirmed' ? 'Confirmed intent only' : `Confirmed intent (${counts.confirmedIntent})`}
             </button>
 
             {session && (
@@ -791,7 +798,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                 className="mm-manage-btn"
                 onClick={() => setManageOpen(true)}
               >
-                ⚙ Manage Intent ({manageableMembers.length})
+                <Icon name="settings" size={15} className="mm-inline-icon" />Manage Intent ({manageableMembers.length})
               </button>
             )}
           </div>
@@ -801,7 +808,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
           <div className="mm-toast" role="status">
             <span>{toastMessage}</span>
             <button type="button" onClick={() => setToastMessage(null)} aria-label="Dismiss message">
-              ✕
+              <Icon name="close" size={18} />
             </button>
           </div>
         )}
@@ -861,7 +868,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                       className="mm-btn mm-btn-interest"
                       onClick={() => onNavigate('/family-tree')}
                     >
-                      Open Family Tree Explorer →
+                      Open Family Tree Explorer <Icon name="arrowRight" size={17} />
                     </button>
                   </div>
                 </section>
@@ -876,7 +883,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                     <header className="mm-section-header">
                       <div>
                         <h2 id={`mm-heading-${group.status.toLowerCase()}`}>
-                          <span aria-hidden="true">{group.meta.icon}</span> {group.meta.title}
+                          <Icon name={group.meta.icon} size={22} className="mm-inline-icon" />{group.meta.title}
                         </h2>
                         <p>{group.meta.subtitle}</p>
                       </div>
@@ -922,19 +929,19 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                 <ul className="mm-rail-counts">
                   <li>
                     <button type="button" onClick={() => setSection('Unmarried')}>
-                      <span>✦ Unmarried</span>
+                      <span><Icon name={SECTION_META.Unmarried.icon} size={15} className="mm-inline-icon" />Unmarried</span>
                       <strong>{counts.unmarried}</strong>
                     </button>
                   </li>
                   <li>
                     <button type="button" onClick={() => setSection('Divorced')}>
-                      <span>❖ Divorced</span>
+                      <span><Icon name={SECTION_META.Divorced.icon} size={15} className="mm-inline-icon" />Divorced</span>
                       <strong>{counts.divorced}</strong>
                     </button>
                   </li>
                   <li>
                     <button type="button" onClick={() => setSection('Widowed')}>
-                      <span>❋ Widowed</span>
+                      <span><Icon name={SECTION_META.Widowed.icon} size={15} className="mm-inline-icon" />Widowed</span>
                       <strong>{counts.widowed}</strong>
                     </button>
                   </li>
@@ -985,7 +992,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                 <p>Toggle who is intending to get married and visible in Match Maker.</p>
               </div>
               <button type="button" className="mm-modal-close" onClick={() => setManageOpen(false)} aria-label="Close">
-                ✕
+                <Icon name="close" size={18} />
               </button>
             </header>
 
@@ -1017,7 +1024,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                             disabled={busyAction === `intent:${member.memberId}`}
                             onClick={() => void updateIntentQuick(member, true)}
                           >
-                            ♥ Intending
+                            <Icon name="heart" size={14} className="mm-inline-icon" />Intending
                           </button>
                           <button
                             type="button"
@@ -1063,7 +1070,7 @@ export default function MatchMakerPage({ session = null, onNavigate, onSignedOut
                 <p>{editingMember.name} · {editingMember.maritalStatus}</p>
               </div>
               <button type="button" className="mm-modal-close" onClick={() => setEditingMember(null)} aria-label="Close">
-                ✕
+                <Icon name="close" size={18} />
               </button>
             </header>
 

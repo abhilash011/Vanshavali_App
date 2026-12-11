@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from './AppIcon';
 import * as Location from 'expo-location';
 import React, { useEffect, useState } from 'react';
 import {
@@ -244,7 +245,9 @@ export function MemberFormModal({
         <View style={styles.modalCard}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>{editingMember ? 'Edit Family Member' : 'Add Family Member'}</Text>
-            <Pressable onPress={onClose}><Text style={styles.closeText}>✕</Text></Pressable>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close member form" hitSlop={8}>
+              <AppIcon name="close" size={20} color="#FFFFFF" />
+            </Pressable>
           </View>
 
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -373,7 +376,7 @@ export function MemberFormModal({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <Text style={styles.sectionHeading}>Saved GPS Location</Text>
                 <Pressable style={styles.gpsBtn} onPress={() => void handleCaptureGps()} disabled={capturingGps}>
-                  <Text style={styles.gpsBtnText}>{capturingGps ? 'Locating…' : '📍 Use Current GPS'}</Text>
+                  <IconLabel icon="pin" size={15} textStyle={styles.gpsBtnText}>{capturingGps ? 'Locating…' : 'Use Current GPS'}</IconLabel>
                 </Pressable>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -406,7 +409,6 @@ const styles = StyleSheet.create({
   modalCard: { maxHeight: '92%', backgroundColor: COLORS.bgCream, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header: { backgroundColor: COLORS.navy, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerTitle: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  closeText: { color: '#fff', fontSize: 18, fontWeight: '700', paddingHorizontal: 6 },
   body: { padding: 16, gap: 6 },
   sectionHeading: { color: COLORS.goldDark, fontSize: 12, fontWeight: '800', marginTop: 6, marginBottom: 4 },
   label: { color: COLORS.navy, fontSize: 12.5, fontWeight: '700', marginTop: 4 },

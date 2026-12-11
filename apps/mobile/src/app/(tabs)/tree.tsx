@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from '../../components/AppIcon';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -343,9 +344,12 @@ export default function FamilyTreeTabScreen() {
       <View style={styles.topbar}>
         <AppMenuButton />
         <View style={{ flex: 1 }}>
-          <Text style={styles.treeTitle} numberOfLines={1}>
-            🌳 {activeTree?.treeName || 'Family Tree Explorer'}
-          </Text>
+          <View style={styles.treeTitleRow}>
+            <AppIcon name="sprout" size={18} color={COLORS.goldDark} />
+            <Text style={styles.treeTitle} numberOfLines={1}>
+              {activeTree?.treeName || 'Family Tree Explorer'}
+            </Text>
+          </View>
           <Text style={styles.treeSub} numberOfLines={1}>
             {activeTree ? `${members.length} members · ${memorialCount} memorials` : 'Vanshavali'}
           </Text>
@@ -399,10 +403,10 @@ export default function FamilyTreeTabScreen() {
                 });
               }}
             >
-              <Text style={styles.undoBtnText}>↺ Restore</Text>
+              <IconLabel icon="undo" size={14} textStyle={styles.undoBtnText}>Restore</IconLabel>
             </Pressable>
-            <Pressable onPress={() => setRestorePrompt(null)}>
-              <Text style={styles.dismissText}>✕</Text>
+            <Pressable onPress={() => setRestorePrompt(null)} accessibilityRole="button" accessibilityLabel="Dismiss restore prompt" hitSlop={8}>
+              <AppIcon name="close" size={17} color="#92400E" />
             </Pressable>
           </View>
         )}
@@ -425,7 +429,7 @@ export default function FamilyTreeTabScreen() {
                 setTreeFormState({ open: true, tree: null });
               }}
             >
-              <Text style={styles.createTreeText}>+ Create Family Tree</Text>
+              <IconLabel icon="plus" size={17} textStyle={styles.createTreeText}>Create Family Tree</IconLabel>
             </Pressable>
           </View>
         ) : (
@@ -606,7 +610,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
-  treeTitle: { color: '#1E293B', fontSize: 16, fontWeight: '800' },
+  treeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  treeTitle: { flexShrink: 1, color: '#1E293B', fontSize: 16, fontWeight: '800' },
   treeSub: { color: '#64748B', fontSize: 11.5, fontWeight: '600', marginTop: 1 },
   stageWrap: { flex: 1, position: 'relative', backgroundColor: '#F4F6F9' },
   lineageBar: {
@@ -666,7 +671,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   undoBtnText: { color: COLORS.navy, fontSize: 11.5, fontWeight: '800' },
-  dismissText: { color: '#92400E', fontSize: 14, fontWeight: '800', paddingHorizontal: 4 },
   centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28, gap: 10 },
   emptyHeading: { color: COLORS.navy, fontSize: 19, fontWeight: '800' },
   loadingText: { color: '#64748B', fontSize: 13.5, textAlign: 'center' },

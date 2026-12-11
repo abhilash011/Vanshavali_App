@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AuthInputField, AuthLayout } from '../components/AuthLayout';
 import type { AppRoute } from '../components/AuthLayout';
+import { Icon } from '../components/Icons';
 
 type RegisterPageProps = {
   onNavigate: (route: AppRoute | string) => void;
@@ -607,7 +608,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
               <>
                 <p className="auth-receipt-email-note">
                   {registrationReceipt.emailSent ? (
-                    `✓ Confirmation email sent to ${registrationReceipt.email}.`
+                    <><Icon name="check" size={14} className="auth-receipt-status-icon" />Confirmation email sent to {registrationReceipt.email}.</>
                   ) : (
                     <>
                       {registrationReceipt.emailStatusMessage || 'Confirmation email could not be sent automatically.'}{' '}
@@ -644,7 +645,8 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                       });
                     }}
                   >
-                    {copiedReceipt ? '✓ Details Copied' : 'Copy Details'}
+                    {copiedReceipt && <Icon name="check" size={14} />}
+                    {copiedReceipt ? 'Details Copied' : 'Copy Details'}
                   </button>
                   <a
                     className="auth-receipt-btn auth-receipt-btn--whatsapp"

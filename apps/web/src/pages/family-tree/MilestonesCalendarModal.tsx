@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Icon } from '../../components/Icons';
 import { formatDate, isDeceased } from './treeEngine';
 import type { FamilyMember } from './types';
 
@@ -87,7 +88,7 @@ export function MilestonesCalendarModal({
           list.push({
             uid: `mem-${m.id}`,
             kind: 'memorial',
-            title: `✦ Late ${m.name} Remembrance`,
+            title: `Late ${m.name} Remembrance`,
             subtitle: `Passed ${formatDate(m.dod)}${m.restingPlace ? ` · ${m.restingPlace}` : ''}`,
             dateIso: m.dod,
             daysUntil: occ.daysUntil,
@@ -133,28 +134,28 @@ export function MilestonesCalendarModal({
     <div className="ft-modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="ft-milestones-title">
       <div className="ft-modal">
         <div className="ft-modal-header">
-          <span id="ft-milestones-title">🎂 Birthdays, Anniversaries &amp; Remembrance</span>
+          <span id="ft-milestones-title" className="ft-heading-icon"><Icon name="calendar" size={18} /> Birthdays, Anniversaries &amp; Remembrance</span>
           <button className="ft-btn" type="button" onClick={onClose} aria-label="Close modal">
-            &times;
+            <Icon name="close" size={16} />
           </button>
         </div>
         <div className="ft-modal-body">
           <div className="ft-milestone-tabs">
             {(
               [
-                ['all', `All (${events.length})`],
-                ['birthday', '🎂 Birthdays'],
-                ['anniversary', '♥ Anniversaries'],
-                ['memorial', '✦ Memorials'],
+                ['all', `All (${events.length})`, 'calendar'],
+                ['birthday', 'Birthdays', 'calendar'],
+                ['anniversary', 'Anniversaries', 'heart'],
+                ['memorial', 'Memorials', 'sparkles'],
               ] as const
-            ).map(([key, label]) => (
+            ).map(([key, label, glyph]) => (
               <button
                 key={key}
                 type="button"
                 className={`ft-btn${filter === key ? ' ft-btn-primary' : ''}`}
                 onClick={() => setFilter(key)}
               >
-                {label}
+                <Icon name={glyph} size={15} /> {label}
               </button>
             ))}
           </div>
@@ -176,7 +177,9 @@ export function MilestonesCalendarModal({
                   }}
                 >
                   <div style={{ textAlign: 'left' }}>
-                    <div className="ft-trash-row-name">{ev.title}</div>
+                    <div className="ft-trash-row-name">
+                      <Icon name={ev.kind === 'memorial' ? 'sparkles' : ev.kind === 'anniversary' ? 'heart' : 'calendar'} size={14} /> {ev.title}
+                    </div>
                     <div className="ft-trash-row-meta">{ev.subtitle}</div>
                   </div>
                   <div className="ft-milestone-badges">

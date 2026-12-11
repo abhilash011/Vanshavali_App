@@ -3,6 +3,7 @@ import type { WebSession } from '../auth/webSession';
 import { LANGUAGE_OPTIONS, useLanguage } from '../i18n/translations';
 import type { AppLanguage } from '../i18n/translations';
 import type { AppRoute } from './AuthLayout';
+import { Icon } from './Icons';
 import './UserCornerIdentity.css';
 
 type NotificationItem = {
@@ -180,7 +181,7 @@ export function UserCornerIdentity({
             if (next) void refreshNotifications();
           }}
         >
-          <span aria-hidden="true">🔔</span>
+          <Icon name="bell" size={17} />
           {unreadCount > 0 && <span className="dashboard-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
         </button>
 
@@ -237,22 +238,7 @@ export function UserCornerIdentity({
               initial
             )}
           </span>
-          <svg
-            className="dashboard-avatar-arrow"
-            viewBox="0 0 12 12"
-            width="12"
-            height="12"
-            aria-hidden="true"
-          >
-            <path
-              d="M2.5 4.25L6 7.75L9.5 4.25"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Icon name="chevronDown" size={12} className="dashboard-avatar-arrow" />
         </button>
 
         {menuOpen && (

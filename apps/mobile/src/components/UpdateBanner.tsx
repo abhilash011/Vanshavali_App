@@ -1,3 +1,4 @@
+import { AppIcon } from './AppIcon';
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppUpdates } from '../context/UpdateContext';
@@ -43,7 +44,7 @@ export function UpdateBanner() {
         </Pressable>
         {!isForced && (
           <Pressable style={styles.closeBtn} onPress={dismissBanner} accessibilityLabel="Dismiss update notice">
-            <Text style={styles.closeText}>✕</Text>
+            <AppIcon name="close" size={17} color="#CBD5E1" />
           </Pressable>
         )}
       </View>
@@ -94,10 +95,5 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 6,
-  },
-  closeText: {
-    color: '#CBD5E1',
-    fontSize: 15,
-    fontWeight: '700',
   },
 });

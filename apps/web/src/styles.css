@@ -668,7 +668,8 @@ a { color: inherit; }
 }
 
 .site-footer :focus-visible { outline-color: #ffe7aa; }
-.footer-bottom a span { padding-left: 4px; color: #ffe7aa; }
+.footer-bottom a { display: inline-flex; align-items: center; gap: 5px; }
+.footer-bottom a svg { color: #ffe7aa; }
 .footer-apps-head {
   display: inline-flex;
   align-items: center;
@@ -824,8 +825,7 @@ a { color: inherit; }
     border: 0;
     background: transparent;
   }
-  .menu-button span { display: block; width: 22px; height: 2px; border-radius: 2px; background: var(--ink); }
-  .menu-button span:last-child { width: 15px; transform: translateX(3.5px); }
+  .menu-button { color: var(--ink); }
   .nav-links { display: none; }
   .nav-links.is-open {
     display: grid;
@@ -1568,6 +1568,9 @@ a { color: inherit; }
   font-size: 12.8px;
 }
 
+.auth-inline-link-icon, .auth-receipt-status-icon { vertical-align: text-bottom; }
+.auth-receipt-status-icon { margin-inline-end: 4px; }
+
 .auth-receipt-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1579,6 +1582,7 @@ a { color: inherit; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   height: 34px;
   padding: 0 12px;
   border: 1px solid #d5ba72;

@@ -3,6 +3,7 @@ import { AuthRequestError, signOut } from '../auth/webSession';
 import type { WebSession } from '../auth/webSession';
 import { AppShell } from '../components/AppShell';
 import type { AppRoute } from '../components/AuthLayout';
+import { Icon } from '../components/Icons';
 import { useLanguage } from '../i18n/translations';
 import { getCachedDashboardTrees, getDashboardTrees } from './dashboardData';
 import type { DashboardTree } from './dashboardData';
@@ -977,7 +978,7 @@ export default function FamilyTreePage({
   return (
     <AppShell
       activeRoute="/family-tree"
-      title="🌳 Family Tree Explorer"
+      title={<span className="ft-heading-icon"><Icon name="sprout" size={22} /> Family Tree Explorer</span>}
       session={session}
       onNavigate={onNavigate}
       onSignOut={handleSignOut}
@@ -1003,7 +1004,7 @@ export default function FamilyTreePage({
           aria-controls="ft-left-actions-drawer"
           onClick={() => setActionsDrawerOpen((prev) => !prev)}
         >
-          {t('tools')}
+          <Icon name="menu" size={16} /> {t('tools')}
         </button>
 
         {activeTreeId && members.length > 0 && (
@@ -1013,19 +1014,21 @@ export default function FamilyTreePage({
               type="button"
               onClick={() => setTransform((prev) => ({ ...prev, scale: Math.min(2.4, prev.scale * 1.15) }))}
               title="Zoom In"
+              aria-label="Zoom in"
             >
-              ＋
+              <Icon name="plus" size={16} />
             </button>
             <button
               className="ft-btn"
               type="button"
               onClick={() => setTransform((prev) => ({ ...prev, scale: Math.max(0.25, prev.scale / 1.15) }))}
               title="Zoom Out"
+              aria-label="Zoom out"
             >
-              －
+              <Icon name="minus" size={16} />
             </button>
             <button className="ft-btn ft-left-fit-btn" type="button" onClick={() => fitToScreen(positions)} title={t('fitScreen')}>
-              {t('fitScreen')}
+              <Icon name="fit" size={16} /> {t('fitScreen')}
             </button>
           </div>
         )}
@@ -1044,16 +1047,17 @@ export default function FamilyTreePage({
               onClick={() => setActionsDrawerOpen(false)}
               aria-label={t('hideTools')}
             >
-              ✕ {t('hideTools')}
+              <Icon name="close" size={14} /> {t('hideTools')}
             </button>
           </div>
 
           {activeTreeId && (
             <div className="ft-left-card ft-topbar-controls ft-topbar-controls--minimal">
               <div className="ft-input-group ft-search-wrap" ref={searchWrapRef}>
-                <label htmlFor="ft-search-input">🔍</label>
+                <label htmlFor="ft-search-input"><Icon name="search" size={16} /></label>
                 <input
                   id="ft-search-input"
+                  aria-label={t('searchPlaceholder')}
                   type="text"
                   placeholder={t('searchPlaceholder')}
                   autoComplete="off"
@@ -1085,7 +1089,7 @@ export default function FamilyTreePage({
                             }}
                           >
                             <span>
-                              {dec ? <strong style={{ color: '#b45309' }}>✦ Late </strong> : null}
+                              {dec ? <strong style={{ color: '#b45309' }}><Icon name="sparkles" size={13} /> Late </strong> : null}
                               {m.name}
                             </span>
                             <small>{tRelation(getRelationship(members, effectiveFocalId, m.id).label)}</small>
@@ -1110,7 +1114,7 @@ export default function FamilyTreePage({
                   closeDrawerOnMobile();
                 }}
               >
-                ✦ {t('memorials')} ({memorialCount})
+                <Icon name="sparkles" size={16} /> {t('memorials')} ({memorialCount})
               </button>
             </div>
           )}
@@ -1156,7 +1160,7 @@ export default function FamilyTreePage({
               >
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {`${isDeceased(m) ? '✦ Late ' : ''}${m.name}`}
+                    {`${isDeceased(m) ? 'Late ' : ''}${m.name}`}
                   </option>
                 ))}
               </select>
@@ -1173,7 +1177,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('addMember')}
+              <Icon name="invite" size={16} /> {t('addMember')}
             </button>
           )}
 
@@ -1186,7 +1190,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('relationFinder')}
+              <Icon name="link" size={16} /> {t('relationFinder')}
             </button>
           )}
 
@@ -1199,7 +1203,7 @@ export default function FamilyTreePage({
               closeDrawerOnMobile();
             }}
           >
-            {t('newTree')}
+            <Icon name="plus" size={16} /> {t('newTree')}
           </button>
 
           {activeTree && canEditTree && (
@@ -1212,7 +1216,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('treeSettings')}
+              <Icon name="settings" size={16} /> {t('treeSettings')}
             </button>
           )}
 
@@ -1226,7 +1230,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('importBtn')}
+              <Icon name="upload" size={16} /> {t('importBtn')}
             </button>
           )}
 
@@ -1239,7 +1243,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('familyMap')}
+              <Icon name="map" size={16} /> {t('familyMap')}
             </button>
           )}
 
@@ -1252,7 +1256,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('deletedMembers')}
+              <Icon name="trash" size={16} /> {t('deletedMembers')}
             </button>
           )}
 
@@ -1265,7 +1269,7 @@ export default function FamilyTreePage({
                 closeDrawerOnMobile();
               }}
             >
-              {t('milestones')}
+              <Icon name="calendar" size={16} /> {t('milestones')}
             </button>
           )}
 
@@ -1280,7 +1284,7 @@ export default function FamilyTreePage({
                   disabled={members.length === 0 || exportingChart}
                   title="Download full tree as high-res PNG"
                 >
-                  ⬇ PNG
+                  <Icon name="download" size={14} /> PNG
                 </button>
                 <button
                   className="ft-btn"
@@ -1289,7 +1293,7 @@ export default function FamilyTreePage({
                   disabled={members.length === 0 || exportingChart}
                   title="Download full tree as vector SVG"
                 >
-                  ⬇ SVG
+                  <Icon name="download" size={14} /> SVG
                 </button>
                 <button
                   className="ft-btn"
@@ -1298,7 +1302,7 @@ export default function FamilyTreePage({
                   disabled={members.length === 0}
                   title="Download standard GEDCOM (.ged)"
                 >
-                  ⬇ GED
+                  <Icon name="download" size={14} /> GED
                 </button>
                 <button
                   className="ft-btn"
@@ -1307,7 +1311,7 @@ export default function FamilyTreePage({
                   disabled={members.length === 0}
                   title="Download backup JSON"
                 >
-                  ⬇ JSON
+                  <Icon name="download" size={14} /> JSON
                 </button>
               </div>
               <button
@@ -1317,14 +1321,14 @@ export default function FamilyTreePage({
                 disabled={members.length === 0}
                 style={{ width: '100%', justifyContent: 'center', marginTop: 6 }}
               >
-                {t('printPdf')}
+                <Icon name="printer" size={16} /> {t('printPdf')}
               </button>
             </div>
           )}
 
           {activeTreeId && (
             <button className="ft-btn" type="button" onClick={() => setReloadTick((prev) => prev + 1)}>
-              {t('refresh')}
+              <Icon name="refresh" size={16} /> {t('refresh')}
             </button>
           )}
         </div>
@@ -1342,7 +1346,7 @@ export default function FamilyTreePage({
           )}
           {showReturnMain && (
             <button type="button" onClick={handleReturnMainTree}>
-              {t('returnMainTree')}
+              <Icon name="arrowLeft" size={14} /> {t('returnMainTree')}
             </button>
           )}
         </div>
@@ -1356,10 +1360,10 @@ export default function FamilyTreePage({
             <span className="ft-restore-row">
               Removed <strong>{restorePrompt.name}</strong> from the tree.
               <button type="button" className="ft-btn ft-btn-gold" disabled={saving} onClick={handleRestoreLastDeleted}>
-                ↺ Restore Member
+                <Icon name="undo" size={16} /> Restore Member
               </button>
               <button type="button" className="ft-btn" onClick={() => setRestorePrompt(null)}>
-                Dismiss
+                <Icon name="close" size={14} /> Dismiss
               </button>
             </span>
           ) : inviteNotice ? (
@@ -1380,7 +1384,7 @@ export default function FamilyTreePage({
                 }
               />
               <button type="button" className="ft-btn" onClick={() => setInviteNotice(null)}>
-                Dismiss
+                <Icon name="close" size={14} /> Dismiss
               </button>
             </div>
           ) : null}
@@ -1405,7 +1409,7 @@ export default function FamilyTreePage({
                   setTreeModalState({ open: true, tree: null });
                 }}
               >
-                + Create Family Tree
+                <Icon name="plus" size={16} /> Create Family Tree
               </button>
             </div>
           </div>
@@ -1424,7 +1428,7 @@ export default function FamilyTreePage({
                   setMemberModalState({ open: true, member: null });
                 }}
               >
-                + Add First Member
+                <Icon name="invite" size={16} /> Add First Member
               </button>
               {canEditTree && (
                 <button
@@ -1435,7 +1439,7 @@ export default function FamilyTreePage({
                     setImportModalOpen(true);
                   }}
                 >
-                  ⬆ Import JSON / GED
+                  <Icon name="upload" size={16} /> Import JSON / GED
                 </button>
               )}
             </div>}

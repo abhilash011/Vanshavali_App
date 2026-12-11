@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from '../../components/AppIcon';
 import React, { useRef, useState } from 'react';
 import {
   Image,
@@ -10,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { AppMenuButton } from '../../context/AppMenuContext';
 
 const ANANYA_PHOTOS = [
@@ -114,7 +114,7 @@ export default function MatchMakerScreen() {
                   <Text style={styles.locationText}>{item.location}</Text>
                   <Text style={styles.bioText}>{item.aboutMe}</Text>
                   <View style={styles.viewBtn}>
-                    <Text style={styles.viewBtnText}>View profile →</Text>
+                    <IconLabel icon="arrowRight" size={16} textStyle={styles.viewBtnText}>View profile</IconLabel>
                   </View>
                 </View>
               </Pressable>
@@ -130,9 +130,7 @@ export default function MatchMakerScreen() {
               onPress={() => setView('list')}
               accessibilityLabel="Back to matches"
             >
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={MM.ink} strokeWidth={2}>
-                <Path d="M19 12H5M11 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </Svg>
+              <AppIcon name="arrowLeft" size={22} color={MM.ink} />
             </Pressable>
 
             <Text style={styles.appBarTitle}>Match Maker</Text>
@@ -142,11 +140,7 @@ export default function MatchMakerScreen() {
               onPress={() => setMenuOpen(true)}
               accessibilityLabel="Profile options"
             >
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill={MM.ink}>
-                <Circle cx={5} cy={12} r={1.8} />
-                <Circle cx={12} cy={12} r={1.8} />
-                <Circle cx={19} cy={12} r={1.8} />
-              </Svg>
+              <AppIcon name="more" size={22} color={MM.ink} />
             </Pressable>
           </View>
 
@@ -183,10 +177,7 @@ export default function MatchMakerScreen() {
 
             <View style={styles.metaRow}>
               <View style={styles.locationWrap}>
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={MM.muted} strokeWidth={1.8}>
-                  <Path d="M12 21s-7-6.2-7-11.5a7 7 0 1114 0C19 14.8 12 21 12 21z" />
-                  <Circle cx={12} cy={9.5} r={2.5} />
-                </Svg>
+                <AppIcon name="pin" size={16} color={MM.muted} />
                 <Text style={styles.locationText}>{profile.location}</Text>
               </View>
 
@@ -194,10 +185,7 @@ export default function MatchMakerScreen() {
 
               {profile.ageVerified && (
                 <View style={styles.verifiedBadge}>
-                  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={MM.sageInk} strokeWidth={2}>
-                    <Circle cx={12} cy={12} r={9.5} />
-                    <Path d="M8.5 12.2l2.4 2.4 4.8-5" strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
+                  <AppIcon name="shield" size={15} color={MM.sageInk} />
                   <Text style={styles.verifiedText}>Age verified</Text>
                 </View>
               )}
@@ -250,10 +238,7 @@ export default function MatchMakerScreen() {
           {/* Sticky Bottom Action Bar matching Mobile Mockup */}
           <View style={styles.bottomDock}>
             <View style={styles.privacyRow}>
-              <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={MM.muted} strokeWidth={1.8}>
-                <Rect x={4} y={11} width={16} height={10} rx={2} />
-                <Path d="M8 11V7a4 4 0 018 0v4" />
-              </Svg>
+              <AppIcon name="lock" size={15} color={MM.muted} />
               <Text style={styles.privacyText}>
                 Chat opens when interest is mutual. You decide what to share.
               </Text>
@@ -268,16 +253,7 @@ export default function MatchMakerScreen() {
                   setNotice(next ? `${profile.name} saved to your short list.` : null);
                 }}
               >
-                <Svg
-                  width={18}
-                  height={18}
-                  viewBox="0 0 24 24"
-                  fill={saved ? MM.ink : 'none'}
-                  stroke={MM.ink}
-                  strokeWidth={1.9}
-                >
-                  <Path d="M6 4.5A1.5 1.5 0 017.5 3h9A1.5 1.5 0 0118 4.5v16.2l-6-4-6 4V4.5z" strokeLinejoin="round" />
-                </Svg>
+                <AppIcon name="bookmark" size={18} color={MM.ink} filled={saved} />
                 <Text style={styles.actionText}>{saved ? 'Saved' : 'Save'}</Text>
               </Pressable>
 
@@ -293,19 +269,7 @@ export default function MatchMakerScreen() {
                   );
                 }}
               >
-                <Svg
-                  width={19}
-                  height={19}
-                  viewBox="0 0 24 24"
-                  fill={expressed ? MM.ink : 'none'}
-                  stroke={MM.ink}
-                  strokeWidth={1.9}
-                >
-                  <Path
-                    d="M12 20.5s-7.5-4.7-9.4-9.2C1.2 8 3.2 4.5 6.8 4.5c2 0 3.7 1.1 4.7 2.6h1c1-1.5 2.7-2.6 4.7-2.6 3.6 0 5.6 3.5 4.2 6.8-1.9 4.5-9.4 9.2-9.4 9.2z"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
+                <AppIcon name="heart" size={19} color={MM.ink} filled={expressed} />
                 <Text style={styles.actionText}>
                   {expressed ? 'Interest expressed' : 'Express interest'}
                 </Text>

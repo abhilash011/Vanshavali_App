@@ -1,6 +1,8 @@
 import { router, usePathname } from 'expo-router';
 import React, { createContext, useContext, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppIcon } from '../components/AppIcon';
+import type { AppIconName } from '../components/AppIcon';
 import { useAuth } from '../context/AuthContext';
 import { useAppUpdates } from '../context/UpdateContext';
 import { LANGUAGE_OPTIONS, useLanguage } from '../i18n/translations';
@@ -21,12 +23,12 @@ export function AppMenuProvider({ children }: { children: React.ReactNode }) {
   const { installedInfo } = useAppUpdates();
   const { lang, setLang, t } = useLanguage();
 
-  const items: Array<{ key: string; route: '/(tabs)/dashboard' | '/(tabs)/tree' | '/(tabs)/match-maker' | '/(tabs)/milestones' | '/(tabs)/profile'; icon: string; label: string; match: string }> = [
-    { key: 'dashboard', route: '/(tabs)/dashboard', icon: '⌂', label: t('overview'), match: 'dashboard' },
-    { key: 'tree', route: '/(tabs)/tree', icon: '🌳', label: t('familyTrees'), match: 'tree' },
-    { key: 'match-maker', route: '/(tabs)/match-maker', icon: '♡', label: t('matchMaker'), match: 'match-maker' },
-    { key: 'milestones', route: '/(tabs)/milestones', icon: '✦', label: t('milestones'), match: 'milestones' },
-    { key: 'profile', route: '/(tabs)/profile', icon: '◉', label: t('profile'), match: 'profile' },
+  const items: Array<{ key: string; route: '/(tabs)/dashboard' | '/(tabs)/tree' | '/(tabs)/match-maker' | '/(tabs)/milestones' | '/(tabs)/profile'; icon: AppIconName; label: string; match: string }> = [
+    { key: 'dashboard', route: '/(tabs)/dashboard', icon: 'home', label: t('overview'), match: 'dashboard' },
+    { key: 'tree', route: '/(tabs)/tree', icon: 'sprout', label: t('familyTrees'), match: 'tree' },
+    { key: 'match-maker', route: '/(tabs)/match-maker', icon: 'heart', label: t('matchMaker'), match: 'match-maker' },
+    { key: 'milestones', route: '/(tabs)/milestones', icon: 'calendar', label: t('milestones'), match: 'milestones' },
+    { key: 'profile', route: '/(tabs)/profile', icon: 'user', label: t('profile'), match: 'profile' },
   ];
 
   const roleLabel = session?.role === 'Viewer' ? 'Member' : session?.role || 'Member';
@@ -58,8 +60,8 @@ export function AppMenuProvider({ children }: { children: React.ReactNode }) {
                   </Text>
                 )}
               </View>
-              <Pressable style={styles.closeBtn} onPress={() => setDrawerOpen(false)}>
-                <Text style={styles.closeText}>✕</Text>
+              <Pressable style={styles.closeBtn} onPress={() => setDrawerOpen(false)} accessibilityRole="button" accessibilityLabel="Close navigation menu">
+                <AppIcon name="close" size={20} color="#FFFFFF" />
               </Pressable>
             </View>
 
@@ -76,9 +78,9 @@ export function AppMenuProvider({ children }: { children: React.ReactNode }) {
                       router.replace(item.route);
                     }}
                   >
-                    <Text style={[styles.navIcon, active && styles.navIconActive]}>{item.icon}</Text>
+                    <AppIcon name={item.icon} size={20} color={active ? '#0284C7' : '#475569'} />
                     <Text style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>
-                    {active && <Text style={styles.activeDot}>●</Text>}
+                    {active && <View style={styles.activeDot} />}
                   </Pressable>
                 );
               })}
@@ -131,7 +133,7 @@ export function AppMenuButton() {
   const { openDrawer } = useAppMenu();
   return (
     <Pressable style={styles.menuBtn} onPress={openDrawer} accessibilityLabel="Open navigation menu">
-      <Text style={styles.menuBtnIcon}>☰</Text>
+      <AppIcon name="menu" size={20} />
     </Pressable>
   );
 }
@@ -147,7 +149,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  menuBtnIcon: { color: COLORS.navy, fontSize: 18, fontWeight: '800' },
   backdropRow: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(15, 23, 42, 0.44)' },
   backdropTap: { flex: 1 },
   drawer: {
@@ -177,7 +178,6 @@ const styles = StyleSheet.create({
   brandTitle: { color: '#FFFFFF', fontFamily: 'serif', fontSize: 19, fontWeight: '700' },
   userLine: { color: '#CBD5E1', fontSize: 12, marginTop: 2 },
   closeBtn: { padding: 6 },
-  closeText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   navList: { padding: 14, gap: 6 },
   sectionLabel: { color: '#64748B', fontSize: 11, fontWeight: '800', letterSpacing: 0.7, marginVertical: 4 },
   navItem: {
@@ -195,11 +195,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderColor: '#93C5FD',
   },
-  navIcon: { fontSize: 18, color: '#475569', width: 24, textAlign: 'center' },
-  navIconActive: { color: '#0284C7' },
   navLabel: { flex: 1, color: '#1E293B', fontSize: 15, fontWeight: '700' },
   navLabelActive: { color: '#0369A1', fontWeight: '800' },
-  activeDot: { color: '#0284C7', fontSize: 10 },
+  activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#0284C7' },
   divider: { height: 1, backgroundColor: '#E2E8F0', marginVertical: 10 },
   langRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   langChip: {

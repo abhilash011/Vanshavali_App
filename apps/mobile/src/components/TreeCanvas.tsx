@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AppIcon, IconLabel } from './AppIcon';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
+  PanResponder,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -128,13 +130,26 @@ export function TreeCanvas({
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { t, tRelation } = useLanguage();
   const defaultScale = screenWidth < 430 ? 0.78 : screenWidth < 768 ? 0.9 : 1;
-  const [scale, setScale] = useState(defaultScale);
+  const [uiTransform, setUiTransform] = useState({ x: 0, y: 0, scale: defaultScale });
+  const [vpSize, setVpSize] = useState({
+    width: screenWidth,
+    height: Math.max(300, screenHeight - 170),
+  });
   const [minimapOpen, setMinimapOpen] = useState(screenWidth >= 420);
   const [legendOpen, setLegendOpen] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const [scrollPos, setScrollPos] = useState({ x: 0, y: 0 });
-  const hScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
-  const vScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+
+  const viewportRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const vpOriginRef = useRef({ x: 0, y: 0 });
+  const vpSizeRef = useRef(vpSize);
+  vpSizeRef.current = vpSize;
+
+  const transformRef = useRef({ x: 0, y: 0, scale: defaultScale });
+  const animX = useRef(new Animated.Value(0)).current;
+  const animY = useRef(new Animated.Value(0)).current;
+  const animScale = useRef(new Animated.Value(defaultScale)).current;
+  const lastUiSyncRef = useRef(0);
+
   const authHeaders = useMemo(() => getAuthHeaders(), []);
 
   const layout = useMemo(() => {
@@ -167,19 +182,205 @@ export function TreeCanvas({
     };
   }, [members, rootId, screenWidth, screenHeight]);
 
-  const viewportH = Math.max(300, screenHeight - 170);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
-  function centerOnWorldPoint(wx: number, wy: number, targetScale = scale) {
-    const targetX = Math.max(0, wx * targetScale - screenWidth / 2);
-    const targetY = Math.max(0, wy * targetScale - viewportH / 2);
-    hScrollRef.current?.scrollTo({ x: targetX, animated: true });
-    vScrollRef.current?.scrollTo({ y: targetY, animated: true });
+  const commitTransform = useCallback(
+    (rawX: number, rawY: number, rawScale: number, forceUiSync = false) => {
+      const clampedScale = Math.min(2.4, Math.max(0.25, rawScale));
+      const { width: vpW, height: vpH } = vpSizeRef.current;
+      const { contentWidth, contentHeight } = layoutRef.current;
+      const minX = Math.min(0, vpW - contentWidth * clampedScale) - 160;
+      const maxX = 160;
+      const minY = Math.min(0, vpH - contentHeight * clampedScale) - 160;
+      const maxY = 160;
+      const clampedX = Math.min(maxX, Math.max(minX, rawX));
+      const clampedY = Math.min(maxY, Math.max(minY, rawY));
+
+      transformRef.current = { x: clampedX, y: clampedY, scale: clampedScale };
+      animX.setValue(clampedX);
+      animY.setValue(clampedY);
+      animScale.setValue(clampedScale);
+
+      const now = Date.now();
+      if (forceUiSync || now - lastUiSyncRef.current > 48) {
+        lastUiSyncRef.current = now;
+        setUiTransform({ x: clampedX, y: clampedY, scale: clampedScale });
+      }
+    },
+    [animScale, animX, animY],
+  );
+
+  const measureVpOrigin = useCallback(() => {
+    viewportRef.current?.measureInWindow((wx: number, wy: number) => {
+      if (Number.isFinite(wx) && Number.isFinite(wy)) {
+        vpOriginRef.current = { x: wx, y: wy };
+      }
+    });
+  }, []);
+
+  const gestureRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch';
+    startTouchX: number;
+    startTouchY: number;
+    originX: number;
+    originY: number;
+    startDist: number;
+    startScale: number;
+    startMidX: number;
+    startMidY: number;
+  }>({
+    mode: 'none',
+    startTouchX: 0,
+    startTouchY: 0,
+    originX: 0,
+    originY: 0,
+    startDist: 1,
+    startScale: 1,
+    startMidX: 0,
+    startMidY: 0,
+  });
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length >= 2,
+      onStartShouldSetPanResponderCapture: (evt) => evt.nativeEvent.touches.length >= 2,
+      onMoveShouldSetPanResponder: (evt, gs) =>
+        evt.nativeEvent.touches.length >= 2 || Math.hypot(gs.dx, gs.dy) > 6,
+      onMoveShouldSetPanResponderCapture: (evt) => evt.nativeEvent.touches.length >= 2,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (evt) => {
+        measureVpOrigin();
+        const touches = evt.nativeEvent.touches;
+        const cur = transformRef.current;
+        if (touches.length >= 2) {
+          const t1 = touches[0];
+          const t2 = touches[1];
+          const dist = Math.hypot(t2.pageX - t1.pageX, t2.pageY - t1.pageY) || 1;
+          const midX = (t1.pageX + t2.pageX) / 2 - vpOriginRef.current.x;
+          const midY = (t1.pageY + t2.pageY) / 2 - vpOriginRef.current.y;
+          gestureRef.current = {
+            mode: 'pinch',
+            startTouchX: midX,
+            startTouchY: midY,
+            originX: cur.x,
+            originY: cur.y,
+            startDist: dist,
+            startScale: cur.scale,
+            startMidX: midX,
+            startMidY: midY,
+          };
+        } else if (touches.length === 1) {
+          const t = touches[0];
+          gestureRef.current = {
+            ...gestureRef.current,
+            mode: 'pan',
+            startTouchX: t.pageX,
+            startTouchY: t.pageY,
+            originX: cur.x,
+            originY: cur.y,
+          };
+        }
+      },
+      onPanResponderMove: (evt) => {
+        const touches = evt.nativeEvent.touches;
+        const cur = transformRef.current;
+        if (touches.length >= 2) {
+          const t1 = touches[0];
+          const t2 = touches[1];
+          const dist = Math.hypot(t2.pageX - t1.pageX, t2.pageY - t1.pageY) || 1;
+          const midX = (t1.pageX + t2.pageX) / 2 - vpOriginRef.current.x;
+          const midY = (t1.pageY + t2.pageY) / 2 - vpOriginRef.current.y;
+
+          if (gestureRef.current.mode !== 'pinch') {
+            gestureRef.current = {
+              mode: 'pinch',
+              startTouchX: midX,
+              startTouchY: midY,
+              originX: cur.x,
+              originY: cur.y,
+              startDist: dist,
+              startScale: cur.scale,
+              startMidX: midX,
+              startMidY: midY,
+            };
+            return;
+          }
+
+          const g = gestureRef.current;
+          const nextScale = Math.min(2.4, Math.max(0.25, g.startScale * (dist / g.startDist)));
+          const worldX = (g.startMidX - g.originX) / g.startScale;
+          const worldY = (g.startMidY - g.originY) / g.startScale;
+          commitTransform(midX - worldX * nextScale, midY - worldY * nextScale, nextScale, false);
+        } else if (touches.length === 1) {
+          const t = touches[0];
+          if (gestureRef.current.mode !== 'pan') {
+            gestureRef.current = {
+              ...gestureRef.current,
+              mode: 'pan',
+              startTouchX: t.pageX,
+              startTouchY: t.pageY,
+              originX: cur.x,
+              originY: cur.y,
+            };
+            return;
+          }
+          const g = gestureRef.current;
+          commitTransform(
+            g.originX + (t.pageX - g.startTouchX),
+            g.originY + (t.pageY - g.startTouchY),
+            cur.scale,
+            false,
+          );
+        }
+      },
+      onPanResponderRelease: (evt) => {
+        const touches = evt.nativeEvent.touches;
+        const cur = transformRef.current;
+        if (touches.length === 1) {
+          const t = touches[0];
+          gestureRef.current = {
+            ...gestureRef.current,
+            mode: 'pan',
+            startTouchX: t.pageX,
+            startTouchY: t.pageY,
+            originX: cur.x,
+            originY: cur.y,
+          };
+        } else {
+          gestureRef.current.mode = 'none';
+        }
+        setUiTransform(transformRef.current);
+      },
+      onPanResponderTerminate: () => {
+        gestureRef.current.mode = 'none';
+        setUiTransform(transformRef.current);
+      },
+    }),
+  ).current;
+
+  function centerOnWorldPoint(wx: number, wy: number, targetScale = transformRef.current.scale) {
+    const { width: vpW, height: vpH } = vpSizeRef.current;
+    const targetX = vpW / 2 - wx * targetScale;
+    const targetY = vpH / 2 - wy * targetScale;
+    commitTransform(targetX, targetY, targetScale, true);
+  }
+
+  function zoomByStep(delta: number) {
+    const cur = transformRef.current;
+    const nextScale = Math.min(2.4, Math.max(0.25, Number((cur.scale + delta).toFixed(2))));
+    const { width: vpW, height: vpH } = vpSizeRef.current;
+    const cx = vpW / 2;
+    const cy = vpH / 2;
+    const nextX = cx - ((cx - cur.x) / cur.scale) * nextScale;
+    const nextY = cy - ((cy - cur.y) / cur.scale) * nextScale;
+    commitTransform(nextX, nextY, nextScale, true);
   }
 
   function fitToScreen() {
     const coords = Object.values(layout.positions);
     if (!coords.length) {
-      setScale(defaultScale);
+      commitTransform(0, 0, defaultScale, true);
       return;
     }
     const minX = Math.min(...coords.map((c) => c.x));
@@ -188,23 +389,21 @@ export function TreeCanvas({
     const maxY = Math.max(...coords.map((c) => c.y + CARD_H));
     const spanW = Math.max(CARD_W, maxX - minX + 90);
     const spanH = Math.max(CARD_H, maxY - minY + 160);
-    const fitScale = Math.min(1.08, Math.max(0.36, Math.min(screenWidth / spanW, viewportH / spanH)));
-    setScale(Number(fitScale.toFixed(2)));
+    const { width: vpW, height: vpH } = vpSizeRef.current;
+    const fitScale = Math.min(1.08, Math.max(0.36, Math.min(vpW / spanW, vpH / spanH)));
     const midX = (minX + maxX) / 2 + layout.offsetX;
     const midY = (minY + maxY) / 2 + layout.offsetY;
-    setTimeout(() => centerOnWorldPoint(midX, midY, fitScale), 40);
+    centerOnWorldPoint(midX, midY, Number(fitScale.toFixed(2)));
   }
 
   useEffect(() => {
     if (!focusMemberId) return;
     const pos = layout.positions[focusMemberId];
     if (!pos) return;
-    const targetScale = Math.max(scale, 0.85);
-    if (targetScale !== scale) setScale(targetScale);
+    const targetScale = Math.max(transformRef.current.scale, 0.85);
     const wx = pos.x + CARD_W / 2 + layout.offsetX;
     const wy = pos.y + CARD_H / 2 + layout.offsetY;
-    const timer = setTimeout(() => centerOnWorldPoint(wx, wy, targetScale), 70);
-    return () => clearTimeout(timer);
+    centerOnWorldPoint(wx, wy, targetScale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusMemberId, focusSeq]);
 
@@ -212,14 +411,14 @@ export function TreeCanvas({
     return (
       <View style={styles.container}>
         <View style={styles.emptyBox}>
-          <Text style={styles.emptyEmoji}>🌳</Text>
+          <AppIcon name="sprout" size={42} color={COLORS.goldDark} />
           <Text style={styles.emptyTitle}>No family members yet</Text>
           <Text style={styles.emptyText}>
             Add the first member or import a GEDCOM / JSON family tree from Tree Tools.
           </Text>
           {canContribute && onOpenAddMember && (
             <Pressable style={styles.emptyBtn} onPress={onOpenAddMember}>
-              <Text style={styles.emptyBtnText}>{t('addMember')}</Text>
+              <IconLabel icon="plus" size={16} textStyle={styles.emptyBtnText}>{t('addMember')}</IconLabel>
             </Pressable>
           )}
         </View>
@@ -229,49 +428,47 @@ export function TreeCanvas({
             onPress={onToggleTools}
             accessibilityLabel={t('tools')}
           >
-            <Text style={[styles.toolsBtnText, toolsOpen && styles.toolsBtnTextActive]}>⚙ {t('tools')}</Text>
+            <IconLabel icon="settings" size={15} textStyle={[styles.toolsBtnText, toolsOpen && styles.toolsBtnTextActive]}>{t('tools')}</IconLabel>
           </Pressable>
         </View>
       </View>
     );
   }
 
-  const mmViewX = scrollPos.x / scale - layout.offsetX;
-  const mmViewY = scrollPos.y / scale - layout.offsetY;
-  const mmViewW = screenWidth / scale;
-  const mmViewH = viewportH / scale;
+  const mmViewX = -uiTransform.x / uiTransform.scale - layout.offsetX;
+  const mmViewY = -uiTransform.y / uiTransform.scale - layout.offsetY;
+  const mmViewW = vpSize.width / uiTransform.scale;
+  const mmViewH = vpSize.height / uiTransform.scale;
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        ref={hScrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={(e) => setScrollPos((p) => ({ ...p, x: e.nativeEvent.contentOffset.x }))}
-        contentContainerStyle={{ flexGrow: 1 }}
+      <View
+        ref={viewportRef}
+        style={styles.canvasViewport}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width > 0 && height > 0) {
+            setVpSize({ width, height });
+          }
+          measureVpOrigin();
+        }}
+        {...panResponder.panHandlers}
       >
-        <ScrollView
-          ref={vScrollRef}
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={32}
-          onScroll={(e) => setScrollPos((p) => ({ ...p, y: e.nativeEvent.contentOffset.y }))}
-          contentContainerStyle={{ flexGrow: 1 }}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: layout.contentWidth,
+            height: layout.contentHeight,
+            transformOrigin: 'top left',
+            transform: [
+              { translateX: animX },
+              { translateY: animY },
+              { scale: animScale },
+            ],
+          }}
         >
-          <View
-            style={{
-              width: layout.contentWidth * scale,
-              height: layout.contentHeight * scale,
-            }}
-          >
-            <View
-              style={{
-                width: layout.contentWidth,
-                height: layout.contentHeight,
-                transform: [{ scale }],
-                transformOrigin: 'top left',
-              }}
-            >
               <Svg width={layout.contentWidth} height={layout.contentHeight} style={StyleSheet.absoluteFill}>
                 {layout.links.map((link) => {
                   const isSelectedLink = selectedId !== null && link.ids.includes(selectedId);
@@ -343,23 +540,20 @@ export function TreeCanvas({
                 })}
               </Svg>
 
-              {/* Crisp text overlay symbols on spouse badges */}
+              {/* Outline icons on spouse badges */}
               {layout.links
                 .filter((l) => l.kind === 'spouse')
                 .map((l) => {
                   const mx = (l.mx ?? ((l.x1 ?? 0) + (l.x2 ?? 0)) / 2) + layout.offsetX;
                   const my = (l.my ?? ((l.y1 ?? 0) + (l.y2 ?? 0)) / 2) + layout.offsetY;
                   const relType = l.relationshipType ?? 'Married';
-                  const symbol =
-                    relType === 'Divorced' ? '✕' : relType === 'Widowed' ? '✦' : relType === 'Partner' ? '∞' : '♥';
+                  const icon =
+                    relType === 'Divorced' ? 'close' : relType === 'Widowed' ? 'sparkles' : relType === 'Partner' ? 'link' : 'heart';
                   const color = relType === 'Divorced' ? '#64748B' : l.gold ? '#D97706' : '#E11D48';
                   return (
-                    <Text
-                      key={`sym-${l.id}`}
-                      style={[styles.spouseSymbol, { left: mx - 8, top: my - 9, color }]}
-                    >
-                      {symbol}
-                    </Text>
+                    <View key={l.id} style={[styles.spouseIcon, { left: mx - 6, top: my - 6 }]} pointerEvents="none">
+                      <AppIcon name={icon} size={12} color={color} />
+                    </View>
                   );
                 })}
 
@@ -399,7 +593,7 @@ export function TreeCanvas({
                     >
                       <View style={[styles.cardBand, { backgroundColor: theme.headerBg }]}>
                         <Text style={[styles.bandText, { color: theme.headerText }]} numberOfLines={1}>
-                          {(deceased ? '✦ ' : '') + rel.toUpperCase()}
+                          {rel.toUpperCase()}
                         </Text>
                       </View>
 
@@ -407,12 +601,14 @@ export function TreeCanvas({
                         <Pressable
                           style={[styles.switchBranchBtn, { borderColor: theme.switchColor }]}
                           hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`View parental branch for ${member.name}`}
                           onPress={(e) => {
                             e.stopPropagation();
                             onSwitchTree(member.id);
                           }}
                         >
-                          <Text style={[styles.switchBranchIcon, { color: theme.switchColor }]}>⑂</Text>
+                          <AppIcon name="branch" size={13} color={theme.switchColor} />
                         </Pressable>
                       )}
 
@@ -435,14 +631,14 @@ export function TreeCanvas({
                           </View>
                           {deceased && (
                             <View style={styles.sparkleBadge}>
-                              <Text style={styles.sparkleText}>✦</Text>
+                              <AppIcon name="sparkles" size={10} color="#FFFBEB" />
                             </View>
                           )}
                         </View>
 
                         <View style={styles.cardMetaCol}>
                           <Text style={[styles.name, { color: theme.nameColor }]} numberOfLines={2}>
-                            {deceased ? `✦ Late ${member.name}` : member.name}
+                            {deceased ? `Late ${member.name}` : member.name}
                           </Text>
                           <Text style={[styles.meta, { color: theme.subColor }]} numberOfLines={1}>
                             {formatLifespanCompact(member)}
@@ -458,10 +654,8 @@ export function TreeCanvas({
                   </Pressable>
                 );
               })}
-            </View>
-          </View>
-        </ScrollView>
-      </ScrollView>
+        </Animated.View>
+      </View>
 
       {/* Left-docked Tools button ABOVE always-visible Zoom Row (matches Web Family Tree Explorer) */}
       <View style={styles.leftDock} pointerEvents="box-none">
@@ -470,23 +664,23 @@ export function TreeCanvas({
           onPress={onToggleTools}
           accessibilityLabel={t('tools')}
         >
-          <Text style={[styles.toolsBtnText, toolsOpen && styles.toolsBtnTextActive]}>☰ {t('tools')}</Text>
+          <IconLabel icon="settings" size={15} textStyle={[styles.toolsBtnText, toolsOpen && styles.toolsBtnTextActive]}>{t('tools')}</IconLabel>
         </Pressable>
 
         <View style={styles.zoomCard}>
           <Pressable
             style={styles.zoomBtn}
-            onPress={() => setScale((s) => Math.min(2.2, Number((s + 0.15).toFixed(2))))}
+            onPress={() => zoomByStep(0.15)}
             accessibilityLabel="Zoom In"
           >
-            <Text style={styles.zoomText}>＋</Text>
+            <AppIcon name="plus" size={16} />
           </Pressable>
           <Pressable
             style={styles.zoomBtn}
-            onPress={() => setScale((s) => Math.max(0.35, Number((s - 0.15).toFixed(2))))}
+            onPress={() => zoomByStep(-0.15)}
             accessibilityLabel="Zoom Out"
           >
-            <Text style={styles.zoomText}>－</Text>
+            <AppIcon name="minus" size={16} />
           </Pressable>
           <Pressable style={styles.fitBtn} onPress={fitToScreen}>
             <Text style={styles.fitText}>{t('fitScreen')}</Text>
@@ -508,20 +702,20 @@ export function TreeCanvas({
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.dot, { backgroundColor: '#D97706' }]} />
-              <Text style={styles.legendText}>✦ Memorial</Text>
+              <Text style={styles.legendText}>Memorial</Text>
             </View>
             <View style={styles.legendItem}>
-              <Text style={{ color: '#E11D48', fontWeight: '800', fontSize: 12 }}>♥</Text>
+              <AppIcon name="heart" size={13} color="#E11D48" />
               <Text style={styles.legendText}>Married</Text>
             </View>
             <View style={styles.legendItem}>
-              <Text style={{ color: '#0284C7', fontWeight: '800', fontSize: 12 }}>⑂</Text>
+              <AppIcon name="branch" size={13} color="#0284C7" />
               <Text style={styles.legendText}>Parental Branch</Text>
             </View>
           </View>
         )}
         <Pressable style={styles.legendToggle} onPress={() => setLegendOpen((prev) => !prev)}>
-          <Text style={styles.legendToggleText}>{legendOpen ? '✕ Legend' : '◐ Legend'}</Text>
+          <IconLabel icon={legendOpen ? 'close' : 'book'} size={14} textStyle={styles.legendToggleText}>Legend</IconLabel>
         </Pressable>
       </View>
 
@@ -620,8 +814,8 @@ export function TreeCanvas({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F6F9' },
+  canvasViewport: { flex: 1, overflow: 'hidden', backgroundColor: '#F4F6F9' },
   emptyBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 10 },
-  emptyEmoji: { fontSize: 42 },
   emptyTitle: { color: COLORS.navy, fontFamily: 'serif', fontSize: 20, fontWeight: '700' },
   emptyText: { color: COLORS.textMuted, fontSize: 14, textAlign: 'center' },
   emptyBtn: {
@@ -632,13 +826,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   emptyBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-  spouseSymbol: {
-    position: 'absolute',
-    width: 16,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '800',
-  },
+  spouseIcon: { position: 'absolute' },
   card: {
     position: 'absolute',
     width: CARD_W,
@@ -677,7 +865,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 4,
   },
-  switchBranchIcon: { fontSize: 12, fontWeight: '900' },
   cardBody: {
     flex: 1,
     flexDirection: 'row',
@@ -719,7 +906,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sparkleText: { color: '#FFFBEB', fontSize: 9, fontWeight: '800' },
   cardMetaCol: { flex: 1, justifyContent: 'center' },
   name: { fontSize: 12.5, fontWeight: '800', lineHeight: 15 },
   meta: { fontSize: 10.5, fontWeight: '600', marginTop: 2 },
@@ -781,7 +967,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  zoomText: { color: '#1E293B', fontSize: 15, fontWeight: '800' },
   fitBtn: {
     flex: 1,
     height: 30,

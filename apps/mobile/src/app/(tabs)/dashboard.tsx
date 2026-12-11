@@ -1,3 +1,4 @@
+import { IconLabel } from '../../components/AppIcon';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -171,7 +172,7 @@ export default function DashboardScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t('familyTrees')} ({trees.length})</Text>
           <Pressable style={styles.addBtn} onPress={() => setNewTreeOpen(true)}>
-            <Text style={styles.addBtnText}>{t('newTree')}</Text>
+            <IconLabel icon="plus" size={16} textStyle={styles.addBtnText}>{t('newTree')}</IconLabel>
           </Pressable>
         </View>
 
@@ -180,7 +181,7 @@ export default function DashboardScreen() {
         ) : trees.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No family trees yet</Text>
-            <Text style={styles.emptySub}>Tap + New Tree above or claim a ReferNo in Profile to start exploring your roots.</Text>
+            <Text style={styles.emptySub}>Tap New Tree above or claim a ReferNo in Profile to start exploring your roots.</Text>
           </View>
         ) : (
           <View style={[styles.grid, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
@@ -202,7 +203,7 @@ export default function DashboardScreen() {
                     {tree.description ? <Text style={styles.treeDesc} numberOfLines={2}>{tree.description}</Text> : null}
                     <Text style={styles.treeMeta}>
                       {tree.memberCount} members
-                      {typeof tree.memorialCount === 'number' ? ` · ${tree.memorialCount} memorials` : ''} · Open Tree →
+                      {typeof tree.memorialCount === 'number' ? ` · ${tree.memorialCount} memorials` : ''} · Open Tree
                     </Text>
                   </Pressable>
 
@@ -214,7 +215,7 @@ export default function DashboardScreen() {
                             style={styles.waJoinBtn}
                             onPress={() => handleOpenGroupUrl(tree.whatsappGroupUrl!)}
                           >
-                            <Text style={styles.waJoinText}>💬 Join WhatsApp</Text>
+                            <IconLabel icon="message" size={15} textStyle={styles.waJoinText}>Join WhatsApp</IconLabel>
                           </Pressable>
                         ) : null}
 
@@ -223,7 +224,7 @@ export default function DashboardScreen() {
                             style={styles.tgJoinBtn}
                             onPress={() => handleOpenGroupUrl(tree.telegramGroupUrl!)}
                           >
-                            <Text style={styles.tgJoinText}>✈ Join Telegram</Text>
+                            <IconLabel icon="send" size={15} textStyle={styles.tgJoinText}>Join Telegram</IconLabel>
                           </Pressable>
                         ) : null}
 
@@ -232,9 +233,9 @@ export default function DashboardScreen() {
                             style={styles.editLinksBtn}
                             onPress={() => openGroupLinksEditor(tree)}
                           >
-                            <Text style={styles.editLinksText}>
-                              {hasLinks ? '✎ Edit Group Links' : '+ WhatsApp / Telegram Links'}
-                            </Text>
+                            <IconLabel icon={hasLinks ? 'edit' : 'plus'} size={15} textStyle={styles.editLinksText}>
+                              {hasLinks ? 'Edit Group Links' : 'WhatsApp / Telegram Links'}
+                            </IconLabel>
                           </Pressable>
                         )}
                       </View>

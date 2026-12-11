@@ -3,9 +3,8 @@ import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   RefObject,
-  TouchEvent as ReactTouchEvent,
-  WheelEvent as ReactWheelEvent,
 } from 'react';
+import { Icon } from '../../components/Icons';
 import {
   avatarDataUri,
   formatLifespanCompact,
@@ -54,6 +53,10 @@ export function FamilyTreeCanvas({
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({ width: 1200, height: 720 });
   const minimapSvgRef = useRef<SVGSVGElement | null>(null);
   const minimapDragging = useRef(false);
+  const transformRef = useRef(transform);
+  transformRef.current = transform;
+  const onTransformChangeRef = useRef(onTransformChange);
+  onTransformChangeRef.current = onTransformChange;
   const panState = useRef<{ active: boolean; startX: number; startY: number; moved: boolean }>({
     active: false,
     startX: 0,
@@ -102,6 +105,7 @@ export function FamilyTreeCanvas({
 
   function handleMouseDown(event: ReactMouseEvent<HTMLElement>) {
     if (event.button !== 0) return;
+    touchState.current.moved = false;
     panState.current = {
       active: true,
       startX: event.clientX - transform.x,
@@ -128,104 +132,149 @@ export function FamilyTreeCanvas({
     panState.current.active = false;
   }
 
-  function handleTouchStart(event: ReactTouchEvent<HTMLElement>) {
-    if (event.touches.length === 1) {
-      const t = event.touches[0];
-      touchState.current = {
-        ...touchState.current,
-        mode: 'pan',
-        startX: t.clientX,
-        startY: t.clientY,
-        originX: transform.x,
-        originY: transform.y,
-        moved: false,
-      };
-    } else if (event.touches.length === 2) {
-      const vp = viewportRef.current;
-      const rect = vp?.getBoundingClientRect();
-      const t1 = event.touches[0];
-      const t2 = event.touches[1];
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
-      const midX = (t1.clientX + t2.clientX) / 2 - (rect?.left ?? 0);
-      const midY = (t1.clientY + t2.clientY) / 2 - (rect?.top ?? 0);
-      touchState.current = {
-        mode: 'pinch',
-        startX: midX,
-        startY: midY,
-        originX: transform.x,
-        originY: transform.y,
-        startDist: dist,
-        startScale: transform.scale,
-        midX,
-        midY,
-        moved: true,
-      };
-    }
-  }
-
-  function handleTouchMove(event: ReactTouchEvent<HTMLElement>) {
-    if (event.touches.length === 1 && touchState.current.mode === 'pan') {
-      const t = event.touches[0];
-      const dx = t.clientX - touchState.current.startX;
-      const dy = t.clientY - touchState.current.startY;
-      if (Math.hypot(dx, dy) > 4) {
-        touchState.current.moved = true;
-      }
-      onTransformChange({
-        ...transform,
-        x: touchState.current.originX + dx,
-        y: touchState.current.originY + dy,
-      });
-    } else if (event.touches.length === 2 && touchState.current.mode === 'pinch') {
-      const vp = viewportRef.current;
-      const rect = vp?.getBoundingClientRect();
-      const t1 = event.touches[0];
-      const t2 = event.touches[1];
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
-      const midX = (t1.clientX + t2.clientX) / 2 - (rect?.left ?? 0);
-      const midY = (t1.clientY + t2.clientY) / 2 - (rect?.top ?? 0);
-      const newScale = Math.min(2.4, Math.max(0.25, touchState.current.startScale * (dist / touchState.current.startDist)));
-      const worldX = (touchState.current.midX - touchState.current.originX) / touchState.current.startScale;
-      const worldY = (touchState.current.midY - touchState.current.originY) / touchState.current.startScale;
-      onTransformChange({
-        scale: newScale,
-        x: midX - worldX * newScale,
-        y: midY - worldY * newScale,
-      });
-    }
-  }
-
-  function handleTouchEnd(event: ReactTouchEvent<HTMLElement>) {
-    if (event.touches.length === 0) {
-      touchState.current.mode = 'none';
-    } else if (event.touches.length === 1) {
-      const t = event.touches[0];
-      touchState.current = {
-        ...touchState.current,
-        mode: 'pan',
-        startX: t.clientX,
-        startY: t.clientY,
-        originX: transform.x,
-        originY: transform.y,
-        moved: true,
-      };
-    }
-  }
-
-  function handleWheel(event: ReactWheelEvent<HTMLElement>) {
+  useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const factor = event.deltaY < 0 ? 1.1 : 0.9;
-    const newScale = Math.min(2.4, Math.max(0.25, transform.scale * factor));
-    const rect = vp.getBoundingClientRect();
-    const mx = event.clientX - rect.left;
-    const my = event.clientY - rect.top;
-    onTransformChange({
-      scale: newScale,
-      x: mx - ((mx - transform.x) / transform.scale) * newScale,
-      y: my - ((my - transform.y) / transform.scale) * newScale,
-    });
-  }
+
+    function onNativeTouchStart(event: TouchEvent) {
+      const cur = transformRef.current;
+      panState.current.moved = false;
+      if (event.touches.length === 1) {
+        const t = event.touches[0];
+        touchState.current = {
+          ...touchState.current,
+          mode: 'pan',
+          startX: t.clientX,
+          startY: t.clientY,
+          originX: cur.x,
+          originY: cur.y,
+          moved: false,
+        };
+      } else if (event.touches.length >= 2) {
+        event.preventDefault();
+        const rect = vp!.getBoundingClientRect();
+        const t1 = event.touches[0];
+        const t2 = event.touches[1];
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+        touchState.current = {
+          mode: 'pinch',
+          startX: midX,
+          startY: midY,
+          originX: cur.x,
+          originY: cur.y,
+          startDist: dist,
+          startScale: cur.scale,
+          midX,
+          midY,
+          moved: true,
+        };
+      }
+    }
+
+    function onNativeTouchMove(event: TouchEvent) {
+      if (event.touches.length === 1 && touchState.current.mode === 'pan') {
+        event.preventDefault();
+        const t = event.touches[0];
+        const dx = t.clientX - touchState.current.startX;
+        const dy = t.clientY - touchState.current.startY;
+        if (Math.hypot(dx, dy) > 4) {
+          touchState.current.moved = true;
+        }
+        onTransformChangeRef.current({
+          ...transformRef.current,
+          x: touchState.current.originX + dx,
+          y: touchState.current.originY + dy,
+        });
+      } else if (event.touches.length >= 2) {
+        event.preventDefault();
+        const rect = vp!.getBoundingClientRect();
+        const t1 = event.touches[0];
+        const t2 = event.touches[1];
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+
+        if (touchState.current.mode !== 'pinch') {
+          const cur = transformRef.current;
+          touchState.current = {
+            mode: 'pinch',
+            startX: midX,
+            startY: midY,
+            originX: cur.x,
+            originY: cur.y,
+            startDist: dist,
+            startScale: cur.scale,
+            midX,
+            midY,
+            moved: true,
+          };
+          return;
+        }
+
+        const newScale = Math.min(2.4, Math.max(0.25, touchState.current.startScale * (dist / touchState.current.startDist)));
+        const worldX = (touchState.current.midX - touchState.current.originX) / touchState.current.startScale;
+        const worldY = (touchState.current.midY - touchState.current.originY) / touchState.current.startScale;
+        onTransformChangeRef.current({
+          scale: newScale,
+          x: midX - worldX * newScale,
+          y: midY - worldY * newScale,
+        });
+      }
+    }
+
+    function onNativeTouchEnd(event: TouchEvent) {
+      if (event.touches.length === 0) {
+        touchState.current.mode = 'none';
+      } else if (event.touches.length === 1) {
+        const cur = transformRef.current;
+        const t = event.touches[0];
+        touchState.current = {
+          ...touchState.current,
+          mode: 'pan',
+          startX: t.clientX,
+          startY: t.clientY,
+          originX: cur.x,
+          originY: cur.y,
+          moved: true,
+        };
+      }
+    }
+
+    function onNativeWheel(event: WheelEvent) {
+      event.preventDefault();
+      const cur = transformRef.current;
+      const factor = event.ctrlKey
+        ? Math.exp(-event.deltaY * 0.01)
+        : event.deltaY < 0
+          ? 1.1
+          : 0.9;
+      const newScale = Math.min(2.4, Math.max(0.25, cur.scale * factor));
+      const rect = vp!.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      onTransformChangeRef.current({
+        scale: newScale,
+        x: mx - ((mx - cur.x) / cur.scale) * newScale,
+        y: my - ((my - cur.y) / cur.scale) * newScale,
+      });
+    }
+
+    vp.addEventListener('touchstart', onNativeTouchStart, { passive: false });
+    vp.addEventListener('touchmove', onNativeTouchMove, { passive: false });
+    vp.addEventListener('touchend', onNativeTouchEnd);
+    vp.addEventListener('touchcancel', onNativeTouchEnd);
+    vp.addEventListener('wheel', onNativeWheel, { passive: false });
+
+    return () => {
+      vp.removeEventListener('touchstart', onNativeTouchStart);
+      vp.removeEventListener('touchmove', onNativeTouchMove);
+      vp.removeEventListener('touchend', onNativeTouchEnd);
+      vp.removeEventListener('touchcancel', onNativeTouchEnd);
+      vp.removeEventListener('wheel', onNativeWheel);
+    };
+  }, [viewportRef]);
 
   const worldBounds = useMemo(() => {
     const coords = Object.values(positions);
@@ -304,11 +353,6 @@ export function FamilyTreeCanvas({
         onMouseMove={handleMouseMove}
         onMouseUp={stopPanning}
         onMouseLeave={stopPanning}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
-        onWheel={handleWheel}
       >
         <svg id="treeSvg" className="ft-svg">
           <defs>
@@ -393,7 +437,7 @@ export function FamilyTreeCanvas({
                   const relType = link.relationshipType ?? 'Married';
                   const isDivorced = relType === 'Divorced';
                   const isWidowed = relType === 'Widowed';
-                  const badgeSymbol = isDivorced ? '✕' : isWidowed ? '✦' : relType === 'Partner' ? '∞' : '♥';
+                  const badgeIcon = isDivorced ? 'close' : isWidowed ? 'sparkles' : relType === 'Partner' ? 'infinity' : 'heart';
                   const badgeStroke = isDivorced ? '#64748b' : link.gold ? '#d97706' : '#e11d48';
                   const badgeFill = isDivorced ? '#f8fafc' : link.gold ? '#fffbeb' : '#ffffff';
                   const titleText = [
@@ -422,15 +466,9 @@ export function FamilyTreeCanvas({
                         stroke={badgeStroke}
                         strokeWidth={1.6}
                       />
-                      <text
-                        x={link.mx}
-                        y={(link.my ?? 0) + 4}
-                        textAnchor="middle"
-                        fontSize={11}
-                        fill={badgeStroke}
-                      >
-                        {badgeSymbol}
-                      </text>
+                      <g transform={`translate(${(link.mx ?? 0) - 6}, ${(link.my ?? 0) - 6})`} color={badgeStroke}>
+                        <Icon name={badgeIcon} size={12} />
+                      </g>
                     </g>
                   );
                 }
@@ -530,7 +568,7 @@ export function FamilyTreeCanvas({
                       fontWeight={700}
                       letterSpacing="0.3px"
                     >
-                      {(deceased ? '✦ ' : '') + rel.toUpperCase()}
+                      {rel.toUpperCase()}
                     </text>
 
                     <clipPath id={clipId}>
@@ -567,9 +605,9 @@ export function FamilyTreeCanvas({
                     {deceased && (
                       <g transform="translate(55, 42)" className="ft-gold-sparkle">
                         <circle cx={0} cy={0} r={8.5} fill="#d97706" stroke="#fffbeb" strokeWidth={1.5} />
-                        <text x={0} y={3.5} textAnchor="middle" fill="#fffbeb" fontSize={10} fontWeight={700}>
-                          ✦
-                        </text>
+                        <g transform="translate(-5, -5)" color="#fffbeb">
+                          <Icon name="sparkles" size={10} />
+                        </g>
                       </g>
                     )}
 
@@ -641,16 +679,9 @@ export function FamilyTreeCanvas({
                           stroke={theme.switchColor}
                           strokeWidth={1.6}
                         />
-                        <circle className="ft-btn-icon" cx={0} cy={-5.5} r={3.6} fill={theme.switchColor} />
-                        <circle className="ft-btn-icon" cx={-4.8} cy={1.5} r={3.6} fill={theme.switchColor} />
-                        <circle className="ft-btn-icon" cx={4.8} cy={1.5} r={3.6} fill={theme.switchColor} />
-                        <path
-                          d="M 0 -2 V 8.5 M -4.2 3.5 L 0 6.5 L 4.2 3.5 M -3.5 8.5 H 3.5"
-                          stroke={theme.switchColor}
-                          strokeWidth={1.8}
-                          strokeLinecap="round"
-                          fill="none"
-                        />
+                        <g className="ft-btn-icon" transform="translate(-9, -9)" color={theme.switchColor}>
+                          <Icon name="sprout" size={18} />
+                        </g>
                       </g>
                     )}
                   </g>
@@ -760,25 +791,13 @@ export function FamilyTreeCanvas({
         </div>
         <div className="ft-legend-item">
           <span className="ft-dot-gold" />
-          <strong style={{ color: '#92400e' }}>✦ Deceased (In Loving Memory)</strong>
+          <strong style={{ color: '#92400e' }}>Deceased (In Loving Memory)</strong>
         </div>
         <div className="ft-legend-item">
-          <span style={{ color: '#e11d48', fontWeight: 700 }}>♥</span> Married
+          <span style={{ color: '#e11d48' }}><Icon name="heart" size={16} /></span> Married
         </div>
         <div className="ft-legend-item">
-          <svg width="20" height="20" viewBox="0 0 30 30" aria-hidden="true">
-            <circle cx="15" cy="15" r="13.5" fill="#fff" stroke="#94a3b8" strokeWidth="1.5" />
-            <circle cx="15" cy="9.5" r="3.4" fill="#94a3b8" />
-            <circle cx="10.2" cy="16.5" r="3.4" fill="#94a3b8" />
-            <circle cx="19.8" cy="16.5" r="3.4" fill="#94a3b8" />
-            <path
-              d="M15 12.5 V23 M10.5 18.5 L15 21.5 L19.5 18.5 M11.5 23 H18.5"
-              stroke="#94a3b8"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </svg>
+          <span style={{ color: '#64748b' }}><Icon name="sprout" size={18} /></span>
           <span>Switch Parental Tree</span>
         </div>
       </div>

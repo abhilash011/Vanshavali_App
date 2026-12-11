@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from './AppIcon';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -262,10 +263,10 @@ export function MemberDetailSheet({
             </View>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Text style={styles.title}>{deceased ? `✦ Late ${member.name}` : member.name}</Text>
+                <Text style={styles.title}>{deceased ? `Late ${member.name}` : member.name}</Text>
                 {isDefaultRoot && (
                   <View style={styles.rootBadge}>
-                    <Text style={styles.rootBadgeText}>★ Root</Text>
+                    <IconLabel icon="star" size={13} textStyle={styles.rootBadgeText}>Root</IconLabel>
                   </View>
                 )}
               </View>
@@ -277,8 +278,8 @@ export function MemberDetailSheet({
                     : tRelation(rel.label)}
               </Text>
             </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+            <Pressable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close member details">
+              <AppIcon name="close" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
 
@@ -287,7 +288,7 @@ export function MemberDetailSheet({
             <View style={styles.quickActions}>
               {onSetFocal && member.id !== focalId && (
                 <Pressable style={styles.quickBtn} onPress={() => onSetFocal(member.id)}>
-                  <Text style={styles.quickBtnText}>🧭 Set as “Me”</Text>
+                  <IconLabel icon="compass" size={15} textStyle={styles.quickBtnText}>Set as “Me”</IconLabel>
                 </Pressable>
               )}
               {onSwitchTree && hasParents && (
@@ -298,19 +299,19 @@ export function MemberDetailSheet({
                     onSwitchTree(member.id);
                   }}
                 >
-                  <Text style={styles.quickBtnText}>⑂ View Parental Lineage</Text>
+                  <IconLabel icon="branch" size={15} textStyle={styles.quickBtnText}>View Parental Lineage</IconLabel>
                 </Pressable>
               )}
               {onSetDefaultRoot && canSetDefaultRoot && !isDefaultRoot && (
                 <Pressable style={styles.quickBtn} onPress={() => onSetDefaultRoot(member.id)}>
-                  <Text style={styles.quickBtnText}>★ Set Default Root</Text>
+                  <IconLabel icon="star" size={15} textStyle={styles.quickBtnText}>Set Default Root</IconLabel>
                 </Pressable>
               )}
             </View>
 
             {deceased && (
               <View style={styles.memorialCard}>
-                <Text style={styles.sectionLabel}>✦ MEMORIAL DETAILS</Text>
+                <IconLabel icon="sparkles" size={15} textStyle={styles.sectionLabel}>MEMORIAL DETAILS</IconLabel>
                 <Text style={styles.infoLine}>
                   Passing Date: {formatDate(member.dod)}
                   {member.dod ? ` (${yearsSince(member.dod)})` : ''}
@@ -341,7 +342,7 @@ export function MemberDetailSheet({
                       style={styles.contactPill}
                       onPress={() => void Linking.openURL(`tel:${member.phone}`)}
                     >
-                      <Text style={styles.contactText}>📞 {member.phone}</Text>
+                      <IconLabel icon="phone" size={15} textStyle={styles.contactText}>{member.phone}</IconLabel>
                     </Pressable>
                   ) : null}
                   {member.email ? (
@@ -349,7 +350,7 @@ export function MemberDetailSheet({
                       style={styles.contactPill}
                       onPress={() => void Linking.openURL(`mailto:${member.email}`)}
                     >
-                      <Text style={styles.contactText}>✉ {member.email}</Text>
+                      <IconLabel icon="mail" size={15} textStyle={styles.contactText}>{member.email}</IconLabel>
                     </Pressable>
                   ) : null}
                 </View>
@@ -363,9 +364,13 @@ export function MemberDetailSheet({
                 <Text style={styles.sectionLabel}>RELATIONSHIP PATH</Text>
                 <View style={styles.detailCard}>
                   {rel.steps.map((s, idx) => (
-                    <Text key={`${s.fromName}-${idx}`} style={styles.infoLine}>
-                      {s.fromName} → ({s.relation}) → {s.toName}
-                    </Text>
+                    <View key={`${s.fromName}-${idx}`} style={styles.relationshipStep}>
+                      <Text style={styles.infoLine}>{s.fromName}</Text>
+                      <AppIcon name="arrowRight" size={14} color={COLORS.textMuted} />
+                      <Text style={styles.infoLine}>{s.relation}</Text>
+                      <AppIcon name="arrowRight" size={14} color={COLORS.textMuted} />
+                      <Text style={styles.infoLine}>{s.toName}</Text>
+                    </View>
                   ))}
                 </View>
               </>
@@ -416,16 +421,16 @@ export function MemberDetailSheet({
                   {places.map((p) => (
                     <View key={p.placeId} style={styles.placeRow}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.infoLine}>
-                          📍 {p.placeLabel}: {p.latitude.toFixed(4)}, {p.longitude.toFixed(4)}
-                        </Text>
+                        <IconLabel icon="pin" size={15} textStyle={styles.infoLine}>
+                          {p.placeLabel}: {p.latitude.toFixed(4)}, {p.longitude.toFixed(4)}
+                        </IconLabel>
                         {p.notes ? <Text style={styles.mutedLine}>{p.notes}</Text> : null}
                       </View>
                       <Pressable
                         style={styles.mapBtn}
                         onPress={() => void Linking.openURL(`https://maps.google.com/?q=${p.latitude},${p.longitude}`)}
                       >
-                        <Text style={styles.mapBtnText}>Maps ↗</Text>
+                        <IconLabel icon="arrowUpRight" size={14} textStyle={styles.mapBtnText}>Maps</IconLabel>
                       </Pressable>
                     </View>
                   ))}
@@ -472,9 +477,9 @@ export function MemberDetailSheet({
                 <Text style={styles.sectionLabel}>COMMUNITY VALIDATIONS ({approvals.length})</Text>
                 {canApproveOther && (
                   <Pressable style={styles.smallBtn} onPress={() => void handleToggleApprove()} disabled={approving}>
-                    <Text style={styles.smallBtnText}>
-                      {approving ? '…' : alreadyApprovedByMe ? '✓ Validated (Undo)' : '✓ Validate'}
-                    </Text>
+                    <IconLabel icon={alreadyApprovedByMe ? 'undo' : 'check'} size={14} textStyle={styles.smallBtnText}>
+                      {approving ? '…' : alreadyApprovedByMe ? 'Validated (Undo)' : 'Validate'}
+                    </IconLabel>
                   </Pressable>
                 )}
               </View>
@@ -488,10 +493,10 @@ export function MemberDetailSheet({
                 />
               )}
               {approvals.map((ap) => (
-                <Text key={ap.approvalId} style={styles.mutedLine}>
-                  ✓ {ap.approverName || ap.approvedByName || ap.approverUsername || ap.approvedByUsername}
+                <IconLabel key={ap.approvalId} icon="check" size={14} textStyle={styles.mutedLine}>
+                  {ap.approverName || ap.approvedByName || ap.approverUsername || ap.approvedByUsername}
                   {ap.validationNote ? ` — “${ap.validationNote}”` : ''}
-                </Text>
+                </IconLabel>
               ))}
             </View>
 
@@ -500,10 +505,10 @@ export function MemberDetailSheet({
               {canEdit && (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <Pressable style={styles.smallBtn} onPress={() => void handlePickPhotoAttachment()} disabled={uploading}>
-                    <Text style={styles.smallBtnText}>{uploading ? '…' : '+ Photo'}</Text>
+                    <IconLabel icon="camera" size={14} textStyle={styles.smallBtnText}>{uploading ? '…' : 'Photo'}</IconLabel>
                   </Pressable>
                   <Pressable style={styles.smallBtn} onPress={() => void handlePickDocAttachment()} disabled={uploading}>
-                    <Text style={styles.smallBtnText}>+ Doc</Text>
+                    <IconLabel icon="plus" size={14} textStyle={styles.smallBtnText}>Doc</IconLabel>
                   </Pressable>
                 </View>
               )}
@@ -522,7 +527,7 @@ export function MemberDetailSheet({
                   >
                     <Text style={styles.attTitle}>{att.title}</Text>
                     <Text style={styles.mutedLine}>
-                      {att.category} · {Math.max(1, Math.round(att.sizeBytes / 1024))} KB · Tap to open ↗
+                      {att.category} · {Math.max(1, Math.round(att.sizeBytes / 1024))} KB · Tap to open
                     </Text>
                   </Pressable>
                   {canEdit && (
@@ -562,6 +567,7 @@ export function MemberDetailSheet({
 }
 
 const styles = StyleSheet.create({
+  relationshipStep: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.5)', justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '90%',
@@ -589,7 +595,6 @@ const styles = StyleSheet.create({
   rootBadgeText: { color: COLORS.navy, fontSize: 10.5, fontWeight: '800' },
   subtitle: { color: '#E2E8F0', fontSize: 13, marginTop: 2 },
   closeBtn: { padding: 8 },
-  closeText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   body: { padding: 18, gap: 10 },
   quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickBtn: {

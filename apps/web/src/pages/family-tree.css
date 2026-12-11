@@ -167,6 +167,34 @@
   transition: all 0.15s ease;
 }
 
+.ft-heading-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ft-btn > svg,
+.ft-heading-icon > svg {
+  flex: 0 0 auto;
+}
+
+.ft-input-group label > svg,
+.ft-lineage-bar button > svg,
+.ft-search-item strong > svg,
+.ft-memorial-card-title > svg,
+.ft-memorial-fieldset-title > svg,
+.ft-map-link > svg,
+.ft-approval-author > svg,
+.ft-milestone-row .ft-trash-row-name > svg,
+.ft-memorial-row-name > svg,
+.ft-trash-row-name > svg,
+.ft-relationship-arrow,
+.ft-rel-chip > svg,
+.ft-map-dir-title > svg,
+.ft-map-selected-left strong > svg {
+  vertical-align: middle;
+}
+
 .ft-btn:hover {
   background: #f1f5f9;
 }
@@ -560,6 +588,7 @@
   overflow: hidden;
   cursor: grab;
   touch-action: none;
+  overscroll-behavior: contain;
   user-select: none;
   background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
   background-size: 24px 24px;
@@ -580,6 +609,7 @@
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 .ft-node-card {
@@ -699,8 +729,8 @@
   fill: #fffbeb;
 }
 
-.ft-tree-switch-btn:hover path.ft-btn-icon {
-  fill: #d97706;
+.ft-tree-switch-btn:hover .ft-btn-icon {
+  color: #d97706;
 }
 
 .ft-link-path {
@@ -873,6 +903,9 @@
 
 .ft-drawer-close {
   position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
   top: 12px;
   right: 12px;
   background: rgba(255, 255, 255, 0.2);

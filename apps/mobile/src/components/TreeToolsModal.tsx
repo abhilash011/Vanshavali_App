@@ -1,3 +1,4 @@
+import { AppIcon, IconLabel } from './AppIcon';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -155,29 +156,29 @@ export function TreeToolsModal({
   }
 
   const relationResult = relA && relB ? getRelationship(members, relA, relB) : null;
+  const panelDetails = {
+    menu: { icon: 'menu', title: t('tools') },
+    relation: { icon: 'link', title: t('relationFinder') },
+    trash: { icon: 'trash', title: t('deletedMembers') },
+    import: { icon: 'upload', title: t('importBtn') },
+  } as const;
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.backdropRow}>
         <View style={[styles.drawer, { width: drawerWidth }]}>
           <View style={styles.header}>
-            <Text style={styles.title}>
-              {panel === 'menu'
-                ? `☰ ${t('tools')}`
-                : panel === 'relation'
-                  ? `🔗 ${t('relationFinder')}`
-                  : panel === 'trash'
-                    ? `🗑 ${t('deletedMembers')}`
-                    : `⬆ ${t('importBtn')}`}
-            </Text>
+            <IconLabel icon={panelDetails[panel].icon} size={18} textStyle={styles.title}>
+              {panelDetails[panel].title}
+            </IconLabel>
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               {panel !== 'menu' && (
                 <Pressable style={styles.hdrPill} onPress={() => setPanel('menu')}>
-                  <Text style={styles.hdrPillText}>← Tools</Text>
+                  <IconLabel icon="arrowLeft" size={14} textStyle={styles.hdrPillText}>Tools</IconLabel>
                 </Pressable>
               )}
               <Pressable style={styles.hdrPill} onPress={onClose}>
-                <Text style={styles.hdrPillText}>✕ {t('hideTools')}</Text>
+                <IconLabel icon="close" size={14} textStyle={styles.hdrPillText}>{t('hideTools')}</IconLabel>
               </Pressable>
             </View>
           </View>
@@ -189,7 +190,7 @@ export function TreeToolsModal({
                 {activeTree && (
                   <View style={styles.card}>
                     <View style={styles.searchRow}>
-                      <Text style={{ fontSize: 14 }}>🔍</Text>
+                      <AppIcon name="search" size={17} color={COLORS.textMuted} />
                       <TextInput
                         style={styles.searchInput}
                         placeholder={t('searchPlaceholder')}
@@ -198,8 +199,8 @@ export function TreeToolsModal({
                         onChangeText={(v) => void handleSearchChange(v)}
                       />
                       {searchQ.length > 0 && (
-                        <Pressable onPress={() => { setSearchQ(''); setRemoteHits(null); }}>
-                          <Text style={{ color: '#64748B', fontWeight: '800', paddingHorizontal: 4 }}>✕</Text>
+                        <Pressable onPress={() => { setSearchQ(''); setRemoteHits(null); }} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
+                          <AppIcon name="close" size={16} color={COLORS.textMuted} />
                         </Pressable>
                       )}
                     </View>
@@ -224,7 +225,7 @@ export function TreeToolsModal({
                                 }}
                               >
                                 <Text style={styles.hitName}>
-                                  {dec ? <Text style={{ color: '#B45309' }}>✦ Late </Text> : null}
+                                  {dec ? <Text style={{ color: '#B45309' }}>Late </Text> : null}
                                   {hit.name}
                                 </Text>
                                 <Text style={styles.hitRel}>
@@ -244,9 +245,9 @@ export function TreeToolsModal({
                         onOpenMemorials();
                       }}
                     >
-                      <Text style={styles.memorialBtnText}>
-                        ✦ {t('memorials')} ({memorialCount})
-                      </Text>
+                      <IconLabel icon="sparkles" textStyle={styles.memorialBtnText}>
+                        {t('memorials')} ({memorialCount})
+                      </IconLabel>
                     </Pressable>
                   </View>
                 )}
@@ -288,7 +289,7 @@ export function TreeToolsModal({
                               onPress={() => onChangeFocal(m.id)}
                             >
                               <Text style={[styles.chipText, focalId === m.id && styles.chipTextActive]}>
-                                {dec ? `✦ Late ${m.name}` : m.name}
+                                {dec ? `Late ${m.name}` : m.name}
                               </Text>
                             </Pressable>
                           );
@@ -305,13 +306,13 @@ export function TreeToolsModal({
                         onOpenAddMember();
                       }}
                     >
-                      <Text style={styles.primaryActionText}>{t('addMember')}</Text>
+                      <IconLabel icon="plus" size={15} textStyle={styles.primaryActionText}>{t('addMember')}</IconLabel>
                     </Pressable>
                   )}
 
                   {activeTree && (
                     <Pressable style={styles.menuBtn} onPress={() => setPanel('relation')}>
-                      <Text style={styles.menuBtnText}>🔗 {t('relationFinder')}</Text>
+                      <IconLabel icon="link" size={15} textStyle={styles.menuBtnText}>{t('relationFinder')}</IconLabel>
                     </Pressable>
                   )}
 
@@ -322,7 +323,7 @@ export function TreeToolsModal({
                       onOpenNewTree();
                     }}
                   >
-                    <Text style={styles.menuBtnText}>{t('newTree')}</Text>
+                    <IconLabel icon="plus" size={15} textStyle={styles.menuBtnText}>{t('newTree')}</IconLabel>
                   </Pressable>
 
                   {activeTree && canEditTree && (
@@ -333,13 +334,13 @@ export function TreeToolsModal({
                         onOpenTreeSettings();
                       }}
                     >
-                      <Text style={styles.menuBtnText}>⚙ {t('treeSettings')}</Text>
+                      <IconLabel icon="settings" size={15} textStyle={styles.menuBtnText}>{t('treeSettings')}</IconLabel>
                     </Pressable>
                   )}
 
                   {activeTree && canEditTree && (
                     <Pressable style={styles.menuBtn} onPress={() => setPanel('import')}>
-                      <Text style={styles.menuBtnText}>⬆ {t('importBtn')}</Text>
+                      <IconLabel icon="upload" size={15} textStyle={styles.menuBtnText}>{t('importBtn')}</IconLabel>
                     </Pressable>
                   )}
 
@@ -351,7 +352,7 @@ export function TreeToolsModal({
                         onOpenMap();
                       }}
                     >
-                      <Text style={styles.menuBtnText}>📍 {t('familyMap')}</Text>
+                      <IconLabel icon="map" size={15} textStyle={styles.menuBtnText}>{t('familyMap')}</IconLabel>
                     </Pressable>
                   )}
 
@@ -363,7 +364,7 @@ export function TreeToolsModal({
                         onLoadDeleted();
                       }}
                     >
-                      <Text style={styles.menuBtnText}>🗑 {t('deletedMembers')}</Text>
+                      <IconLabel icon="trash" size={15} textStyle={styles.menuBtnText}>{t('deletedMembers')}</IconLabel>
                     </Pressable>
                   )}
 
@@ -375,7 +376,7 @@ export function TreeToolsModal({
                         onOpenMilestones();
                       }}
                     >
-                      <Text style={styles.menuBtnText}>🎂 {t('milestones')}</Text>
+                      <IconLabel icon="calendar" size={15} textStyle={styles.menuBtnText}>{t('milestones')}</IconLabel>
                     </Pressable>
                   )}
 
@@ -388,14 +389,14 @@ export function TreeToolsModal({
                           disabled={members.length === 0}
                           onPress={() => void handleExport('gedcom')}
                         >
-                          <Text style={styles.exportBtnText}>⬇ GED</Text>
+                          <IconLabel icon="download" size={15} textStyle={styles.exportBtnText}>GED</IconLabel>
                         </Pressable>
                         <Pressable
                           style={styles.exportBtn}
                           disabled={members.length === 0}
                           onPress={() => void handleExport('json')}
                         >
-                          <Text style={styles.exportBtnText}>⬇ JSON</Text>
+                          <IconLabel icon="download" size={15} textStyle={styles.exportBtnText}>JSON</IconLabel>
                         </Pressable>
                       </View>
                     </View>
@@ -409,7 +410,7 @@ export function TreeToolsModal({
                         onClose();
                       }}
                     >
-                      <Text style={styles.menuBtnText}>↻ {t('refresh')}</Text>
+                      <IconLabel icon="refresh" size={15} textStyle={styles.menuBtnText}>{t('refresh')}</IconLabel>
                     </Pressable>
                   )}
                 </View>
@@ -447,9 +448,13 @@ export function TreeToolsModal({
                   <View style={styles.resultCard}>
                     <Text style={styles.resultLabel}>{tRelation(relationResult.label)}</Text>
                     {relationResult.steps.map((s, idx) => (
-                      <Text key={idx} style={styles.stepText}>
-                        {s.fromName} → ({s.relation}) → {s.toName}
-                      </Text>
+                      <View key={idx} style={styles.relationshipStep}>
+                        <Text style={styles.stepText}>{s.fromName}</Text>
+                        <AppIcon name="arrowRight" size={14} color={COLORS.textMuted} />
+                        <Text style={styles.stepText}>{s.relation}</Text>
+                        <AppIcon name="arrowRight" size={14} color={COLORS.textMuted} />
+                        <Text style={styles.stepText}>{s.toName}</Text>
+                      </View>
                     ))}
                     {relationResult.unconnectedReason && (
                       <Text style={styles.stepText}>{relationResult.unconnectedReason}</Text>
@@ -473,7 +478,7 @@ export function TreeToolsModal({
                         <Text style={styles.stepText}>Removed {dm.deletedAtUtc.slice(0, 10)}</Text>
                       </View>
                       <Pressable style={styles.restoreBtn} onPress={() => void onRestoreMember(dm.id)}>
-                        <Text style={styles.restoreText}>↺ Restore</Text>
+                        <IconLabel icon="undo" size={15} textStyle={styles.restoreText}>Restore</IconLabel>
                       </Pressable>
                       {canEditTree && (
                         <Pressable style={styles.permDelBtn} onPress={() => void onPermanentDeleteMember(dm.id)}>
@@ -516,6 +521,7 @@ export function TreeToolsModal({
 }
 
 const styles = StyleSheet.create({
+  relationshipStep: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   backdropRow: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(15, 23, 42, 0.42)' },
   backdropTapArea: { flex: 1 },
   drawer: {
