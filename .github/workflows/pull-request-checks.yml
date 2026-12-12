@@ -1,0 +1,87 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  mobile:
+    name: Mobile type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  api:
+    name: API build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore Vanshavali.slnx
+      - run: dotnet build Vanshavali.slnx --configuration Release --no-restore
+      - name: Run API validation and email tests
+        run: >-
+          dotnet test tests/Vanshavali.Tests/Vanshavali.Tests.csproj
+          --configuration Release --no-build
+          --filter 'FullyQualifiedName~ValidationAndEmailTests'
+
+  pr-validation:
+    name: PR validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [web, mobile, api]
+    if: ${{ always() }}
+    steps:
+      - name: Require every job to pass
+        env:
+          WEB_RESULT: ${{ needs.web.result }}
+          MOBILE_RESULT: ${{ needs.mobile.result }}
+          API_RESULT: ${{ needs.api.result }}
+        run: |
+          if [[ "$WEB_RESULT" != success || "$MOBILE_RESULT" != success || "$API_RESULT" != success ]]; then
+            printf 'Web: %s\nMobile: %s\nAPI: %s\n' "$WEB_RESULT" "$MOBILE_RESULT" "$API_RESULT"
+            exit 1
+          fi
